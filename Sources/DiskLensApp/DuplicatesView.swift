@@ -101,7 +101,7 @@ struct DuplicatesView: View {
                             report: report,
                             groups: queryFiltered,
                             selectedGroupID: $selectedGroupID,
-                            accentColor: state.theme.accentColor
+                            theme: state.theme
                         )
 
                         Divider()
@@ -222,7 +222,7 @@ private struct DuplicateVisualBreakdown: View {
     let report: DuplicateScanReport
     let groups: [DuplicateGroup]
     @Binding var selectedGroupID: String?
-    let accentColor: Color
+    let theme: AppTheme
 
     var body: some View {
         let keptBytes = groups.reduce(Int64(0)) { $0 + $1.fileSizeBytes }
@@ -255,10 +255,10 @@ private struct DuplicateVisualBreakdown: View {
                 let keptW = max(0, geo.size.width - wasteW)
                 HStack(spacing: 2) {
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.orange)
+                        .fill(theme.growthColor)
                         .frame(width: max(wasteBytes > 0 ? 6 : 0, wasteW))
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.teal.opacity(0.85))
+                        .fill(theme.reclaimColor.opacity(0.85))
                         .frame(width: max(keptBytes > 0 ? 6 : 0, keptW))
                 }
             }
@@ -267,14 +267,14 @@ private struct DuplicateVisualBreakdown: View {
             HStack(spacing: 14) {
                 Label("Reclaimable Waste: \(AppState.formatBytes(wasteBytes))", systemImage: "circle.fill")
                     .font(.caption2)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(theme.growthColor)
                 Label("Kept Originals: \(AppState.formatBytes(keptBytes))", systemImage: "circle.fill")
                     .font(.caption2)
-                    .foregroundStyle(.teal)
+                    .foregroundStyle(theme.reclaimColor)
                 if cloneCount > 0 {
                     Label("APFS Clones (0 B extra): \(cloneCount)", systemImage: "circle.fill")
                         .font(.caption2)
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(theme.accentColor)
                 }
             }
 
@@ -286,6 +286,7 @@ private struct DuplicateVisualBreakdown: View {
                         let ratio = Double(grp.reclaimableBytes) / Double(maxWaste)
                         Button {
                             selectedGroupID = isSel ? nil : grp.id
+                            Haptics.tap()
                         } label: {
                             HStack(spacing: 8) {
                                 Text(title)
@@ -294,7 +295,7 @@ private struct DuplicateVisualBreakdown: View {
                                     .frame(width: 170, alignment: .leading)
                                 GeometryReader { g in
                                     RoundedRectangle(cornerRadius: 3)
-                                        .fill(isSel ? accentColor : Color.orange.opacity(0.75))
+                                        .fill(isSel ? theme.accentColor : theme.growthColor.opacity(0.75))
                                         .frame(width: max(6, g.size.width * CGFloat(ratio)))
                                 }
                                 .frame(height: 10)
@@ -305,7 +306,7 @@ private struct DuplicateVisualBreakdown: View {
                             }
                             .padding(.vertical, 2)
                             .padding(.horizontal, 6)
-                            .background(isSel ? accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                            .background(isSel ? theme.accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
                         }
                         .buttonStyle(.plain)
                     }
@@ -314,7 +315,7 @@ private struct DuplicateVisualBreakdown: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.secondary.opacity(0.04))
+        .background(theme.surfaceTint)
     }
 }
 

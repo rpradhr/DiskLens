@@ -23,6 +23,7 @@ final class QuickFindPanelController {
             }
             .frame(width: 840, height: 540)
             .background(.ultraThinMaterial)
+            .preferredColorScheme(state.appearance.colorScheme)
 
             let hosting = NSHostingController(rootView: content)
             let p = NSPanel(

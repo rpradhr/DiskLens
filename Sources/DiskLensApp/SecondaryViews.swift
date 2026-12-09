@@ -234,7 +234,7 @@ struct GrowthDiffView: View {
                         DivergingGrowthChart(
                             entries: queryFiltered,
                             selectedPath: $selectedDiffPath,
-                            accentColor: state.theme.accentColor
+                            theme: state.theme
                         )
                         Divider()
                     }
@@ -290,7 +290,7 @@ struct GrowthDiffView: View {
 private struct DivergingGrowthChart: View {
     let entries: [GrowthDiffEntry]
     @Binding var selectedPath: String?
-    let accentColor: Color
+    let theme: AppTheme
 
     var body: some View {
         let top = Array(entries.sorted { abs($0.deltaBytes) > abs($1.deltaBytes) }.prefix(8))
@@ -315,6 +315,7 @@ private struct DivergingGrowthChart: View {
                 let isGrowth = entry.deltaBytes >= 0
                 Button {
                     selectedPath = isSel ? nil : entry.path
+                    Haptics.tap()
                 } label: {
                     HStack(spacing: 8) {
                         Text(entry.name)
@@ -332,12 +333,12 @@ private struct DivergingGrowthChart: View {
                                     .offset(x: half)
                                 if isGrowth {
                                     RoundedRectangle(cornerRadius: 3)
-                                        .fill(isSel ? accentColor : Color.orange.opacity(0.85))
+                                        .fill(isSel ? theme.accentColor : theme.growthColor.opacity(0.85))
                                         .frame(width: barW, height: 10)
                                         .offset(x: half + 2)
                                 } else {
                                     RoundedRectangle(cornerRadius: 3)
-                                        .fill(isSel ? accentColor : Color.teal.opacity(0.85))
+                                        .fill(isSel ? theme.accentColor : theme.reclaimColor.opacity(0.85))
                                         .frame(width: barW, height: 10)
                                         .offset(x: half - 2 - barW)
                                 }
@@ -347,19 +348,19 @@ private struct DivergingGrowthChart: View {
 
                         Text("\(isGrowth ? "+" : "")\(AppState.formatBytes(entry.deltaBytes))")
                             .font(.caption2.monospacedDigit())
-                            .foregroundStyle(isGrowth ? .orange : .teal)
+                            .foregroundStyle(isGrowth ? theme.growthColor : theme.reclaimColor)
                             .frame(width: 82, alignment: .trailing)
                     }
                     .padding(.vertical, 2)
                     .padding(.horizontal, 6)
-                    .background(isSel ? accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                    .background(isSel ? theme.accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.secondary.opacity(0.04))
+        .background(theme.surfaceTint)
     }
 }
 
@@ -411,7 +412,7 @@ struct AppsOrphansView: View {
                         TopAppsFootprintChart(
                             apps: queryApps,
                             selectedBundleId: $selectedAppBundleId,
-                            accentColor: state.theme.accentColor
+                            theme: state.theme
                         )
                         Divider()
                     }
@@ -534,7 +535,7 @@ struct AppsOrphansView: View {
 private struct TopAppsFootprintChart: View {
     let apps: [AppBundleInfo]
     @Binding var selectedBundleId: String?
-    let accentColor: Color
+    let theme: AppTheme
 
     var body: some View {
         let top = Array(apps.sorted { $0.totalBytes > $1.totalBytes }.prefix(7))
@@ -560,6 +561,7 @@ private struct TopAppsFootprintChart: View {
                 let libRatio = Double(libBytes) / Double(maxBytes)
                 Button {
                     selectedBundleId = isSel ? nil : app.bundleId
+                    Haptics.tap()
                 } label: {
                     HStack(spacing: 8) {
                         Text(app.name)
@@ -569,11 +571,11 @@ private struct TopAppsFootprintChart: View {
                         GeometryReader { geo in
                             HStack(spacing: 1) {
                                 RoundedRectangle(cornerRadius: 3)
-                                    .fill(isSel ? accentColor : Color.blue.opacity(0.8))
+                                    .fill(isSel ? theme.accentColor : theme.secondaryAccent.opacity(0.85))
                                     .frame(width: max(4, geo.size.width * CGFloat(appRatio)))
                                 if libBytes > 0 {
                                     RoundedRectangle(cornerRadius: 3)
-                                        .fill(Color.orange.opacity(0.85))
+                                        .fill(theme.growthColor.opacity(0.85))
                                         .frame(width: max(3, geo.size.width * CGFloat(libRatio)))
                                 }
                             }
@@ -586,14 +588,14 @@ private struct TopAppsFootprintChart: View {
                     }
                     .padding(.vertical, 2)
                     .padding(.horizontal, 6)
-                    .background(isSel ? accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                    .background(isSel ? theme.accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.secondary.opacity(0.04))
+        .background(theme.surfaceTint)
     }
 }
 
@@ -727,6 +729,11 @@ struct CollectorSheetView: View {
                     Spacer()
                     let approvedCount = state.dryRunReport?.approvedActions.count ?? 0
                     let est = state.dryRunReport?.totalEstimatedBytes ?? state.totalStagedBytes
+                    if let analogy = AppState.humanScaleAnalogy(for: est) {
+                        Text(analogy)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Button {
                         Task { await state.executeCollector(confirmPermanent: confirmPermanent) }
                     } label: {

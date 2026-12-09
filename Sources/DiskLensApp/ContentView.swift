@@ -4,6 +4,7 @@ import DiskLensCore
 struct ContentView: View {
     @Bindable var state: AppState
     @FocusState private var isFilterFocused: Bool
+    @State private var isThemeStudioPresented: Bool = false
 
     var body: some View {
         NavigationSplitView {
@@ -31,7 +32,7 @@ struct ContentView: View {
             .listStyle(.sidebar)
             .safeAreaInset(edge: .top) {
                 HStack(spacing: 9) {
-                    StrataDiscIcon()
+                    StrataDiscIcon(theme: state.theme, isActive: state.isScanning || state.isIndexingSemantic)
                         .frame(width: 24, height: 24)
                     Text("DiskLens")
                         .font(.headline)
@@ -54,6 +55,7 @@ struct ContentView: View {
                         .tint(vol.volumeAvailableBytes < 50_000_000_000 ? .orange : .accentColor)
                         HStack {
                             Text("\(AppState.formatBytes(vol.volumeAvailableBytes)) free")
+                                .contentTransition(.numericText())
                             Spacer()
                             if vol.purgeableBytes > 0 {
                                 Text("\(AppState.formatBytes(vol.purgeableBytes)) purgeable")
@@ -103,6 +105,11 @@ struct ContentView: View {
                     Divider()
                 }
 
+                if let insight = state.topInsight {
+                    StorageInsightBanner(insight: insight, state: state)
+                    Divider()
+                }
+
                 if state.activeSection != .quickFind {
                     InAppSearchBar(state: state, isFilterFocused: $isFilterFocused)
                     Divider()
@@ -125,6 +132,9 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .overlay {
+                SparkleBurstOverlay(trigger: state.celebrationTrigger, palette: state.theme.chartPalette)
             }
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
@@ -163,16 +173,15 @@ struct ContentView: View {
                     }
                     .help("Floating Quick Find (⌥Space or ⌘⇧F)")
 
-                    Menu {
-                        Picker("Color Theme", selection: $state.theme) {
-                            ForEach(AppTheme.allCases) { theme in
-                                Text(theme.rawValue).tag(theme)
-                            }
-                        }
+                    Button {
+                        isThemeStudioPresented.toggle()
                     } label: {
                         Label("Theme", systemImage: "paintpalette")
                     }
-                    .help("Switch Color Theme")
+                    .popover(isPresented: $isThemeStudioPresented, arrowEdge: .bottom) {
+                        ThemeStudioPopover(state: state)
+                    }
+                    .help("Open Theme Studio (2026 Apple, Google & Studio Themes)")
 
                     Picker("Accounting", selection: $state.sizeMode) {
                         ForEach(SizeMode.allCases) { mode in
@@ -326,16 +335,21 @@ private struct MetricPill: View {
                 .foregroundStyle(.secondary)
             Text(value)
                 .font(.caption.weight(.semibold).monospacedDigit())
+                .contentTransition(.numericText())
         }
     }
 }
 
 private struct StrataDiscIcon: View {
+    let theme: AppTheme
+    let isActive: Bool
+    @State private var pulse = false
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color(red: 0.094, green: 0.094, blue: 0.106))
-            VStack(spacing: -2.5) {
+            VStack(spacing: isActive && pulse ? -1.4 : -2.5) {
                 ZStack {
                     Ellipse()
                         .fill(Color(red: 0.973, green: 0.980, blue: 0.988).opacity(0.92))
@@ -346,14 +360,21 @@ private struct StrataDiscIcon: View {
                         .frame(width: 4.2, height: 1.6)
                 }
                 Ellipse()
-                    .fill(Color(red: 0.078, green: 0.722, blue: 0.651).opacity(0.32))
-                    .overlay(Ellipse().stroke(Color(red: 0.176, green: 0.831, blue: 0.749), lineWidth: 0.9))
+                    .fill(theme.reclaimColor.opacity(0.36))
+                    .overlay(Ellipse().stroke(theme.reclaimColor, lineWidth: 0.9))
                     .frame(width: 14, height: 5.5)
                 Ellipse()
-                    .fill(Color(red: 0.231, green: 0.510, blue: 0.965).opacity(0.28))
-                    .overlay(Ellipse().stroke(Color(red: 0.376, green: 0.647, blue: 0.980), lineWidth: 0.9))
+                    .fill(theme.accentColor.opacity(0.32))
+                    .overlay(Ellipse().stroke(theme.accentColor, lineWidth: 0.9))
                     .frame(width: 14, height: 5.5)
             }
+            .animation(isActive ? .easeInOut(duration: 0.85).repeatForever(autoreverses: true) : .default, value: pulse)
+        }
+        .onAppear {
+            pulse = isActive
+        }
+        .onChange(of: isActive) { _, active in
+            pulse = active
         }
     }
 }

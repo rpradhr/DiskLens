@@ -45,6 +45,33 @@ enum MapMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum Haptics {
+    @MainActor
+    static func tap() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+
+    @MainActor
+    static func success() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+    }
+}
+
+struct StorageInsight: Identifiable {
+    enum ActionKind {
+        case openCategories
+        case openDuplicates
+        case inspectPath(String)
+        case openCollector
+    }
+
+    let id: String
+    let icon: String
+    let message: String
+    let actionLabel: String?
+    let actionKind: ActionKind?
+}
+
 @MainActor
 @Observable
 final class AppState {
@@ -55,11 +82,20 @@ final class AppState {
     var activeSection: SidebarSection = .spaceMap
     var sizeMode: SizeMode = .physical
     var mapMode: MapMode = .sunburst
-    var theme: AppTheme = AppTheme(rawValue: UserDefaults.standard.string(forKey: "disklens.theme") ?? "") ?? .strata {
+    var theme: AppTheme = AppTheme(persistedRawValue: UserDefaults.standard.string(forKey: "disklens.theme") ?? "") {
         didSet {
             UserDefaults.standard.set(theme.rawValue, forKey: "disklens.theme")
         }
     }
+    var appearance: AppAppearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: "disklens.appearance") ?? "") ?? .system {
+        didSet {
+            UserDefaults.standard.set(appearance.rawValue, forKey: "disklens.appearance")
+        }
+    }
+
+    var celebrationTrigger: Int = 0
+    var lastReclaimedBytes: Int64 = 0
+    var dismissedInsightID: String?
 
     var zoomPath: String = ""
     var selectedPath: String = ""
@@ -145,6 +181,111 @@ final class AppState {
 
     var totalStagedBytes: Int64 {
         stagedActions.reduce(0) { $0 + max(0, $1.estimatedBytes) }
+    }
+
+    var topInsight: StorageInsight? {
+        guard let scan = scanResult else { return nil }
+        let safeMatches = scan.categoryMatches.filter {
+            $0.rule.safetyTier == .safeToPurge || $0.rule.safetyTier == .regenerableCache
+        }
+        let safeTotal = safeMatches.reduce(Int64(0)) { $0 + $1.physicalBytes }
+        if safeTotal >= 500_000_000 {
+            let id = "caches-\(scan.summary.rootPath)-\(safeTotal)"
+            if dismissedInsightID != id {
+                let analogy = Self.humanScaleAnalogy(for: safeTotal).map { " (\($0))" } ?? ""
+                return StorageInsight(
+                    id: id,
+                    icon: "sparkles",
+                    message: "\(Self.formatBytes(safeTotal))\(analogy) of safe-to-clean caches detected across \(safeMatches.count) item(s).",
+                    actionLabel: "Review Caches",
+                    actionKind: .openCategories
+                )
+            }
+        }
+
+        if scan.summary.cloneSavingsBytes >= 100_000_000 {
+            let id = "clones-\(scan.summary.rootPath)-\(scan.summary.cloneSavingsBytes)"
+            if dismissedInsightID != id {
+                return StorageInsight(
+                    id: id,
+                    icon: "doc.on.doc",
+                    message: "APFS Copy-on-Write clones are saving \(Self.formatBytes(scan.summary.cloneSavingsBytes)) of real SSD space here.",
+                    actionLabel: nil,
+                    actionKind: nil
+                )
+            }
+        }
+
+        if let topChild = scan.rootNode.children.first, scan.summary.totalPhysicalBytes > 0 {
+            let pct = Int((Double(topChild.physicalBytes) / Double(scan.summary.totalPhysicalBytes)) * 100)
+            if pct >= 35 {
+                let id = "hotspot-\(topChild.path)-\(topChild.physicalBytes)"
+                if dismissedInsightID != id {
+                    return StorageInsight(
+                        id: id,
+                        icon: "flame.fill",
+                        message: "Top hotspot: \(topChild.name) uses \(Self.formatBytes(topChild.physicalBytes)) (\(pct)% of this folder).",
+                        actionLabel: "Inspect",
+                        actionKind: .inspectPath(topChild.path)
+                    )
+                }
+            }
+        }
+
+        if let vol = volumeInfo, vol.purgeableBytes >= 1_000_000_000 {
+            let id = "purgeable-\(vol.purgeableBytes)"
+            if dismissedInsightID != id {
+                return StorageInsight(
+                    id: id,
+                    icon: "clock.arrow.circlepath",
+                    message: "macOS holds \(Self.formatBytes(vol.purgeableBytes)) of purgeable space & local snapshots.",
+                    actionLabel: nil,
+                    actionKind: nil
+                )
+            }
+        }
+        return nil
+    }
+
+    func performInsightAction(_ insight: StorageInsight) {
+        Haptics.tap()
+        guard let kind = insight.actionKind else { return }
+        switch kind {
+        case .openCategories:
+            activeSection = .categories
+        case .openDuplicates:
+            activeSection = .duplicates
+        case .inspectPath(let path):
+            activeSection = .spaceMap
+            selectedPath = path
+            if let root = scanResult?.rootNode,
+               let node = Self.findNode(in: root, path: path),
+               node.isDirectory && !node.children.isEmpty {
+                zoomPath = path
+            }
+        case .openCollector:
+            isCollectorPresented = true
+        }
+    }
+
+    static func humanScaleAnalogy(for bytes: Int64) -> String? {
+        if bytes >= 100_000_000_000 {
+            let games = max(1, Int(bytes / 75_000_000_000))
+            return "≈ \(games) AAA game\(games == 1 ? "" : "s")"
+        }
+        if bytes >= 10_000_000_000 {
+            let hours = max(1, Int(bytes / 21_000_000_000))
+            return "≈ \(hours) hr\(hours == 1 ? "" : "s") of 4K ProRes"
+        }
+        if bytes >= 500_000_000 {
+            let photos = max(1, Int(bytes / 3_500_000))
+            return "≈ \(photos.formatted()) iPhone photos"
+        }
+        if bytes >= 50_000_000 {
+            let tracks = max(1, Int(bytes / 30_000_000))
+            return "≈ \(tracks.formatted()) lossless tracks"
+        }
+        return nil
     }
 
     func chooseFolder() {
@@ -261,6 +402,11 @@ final class AppState {
         stagedActions.removeAll()
         dryRunReport = nil
         isExecutingCollector = false
+        if result.totalReclaimedBytes > 0 {
+            lastReclaimedBytes = result.totalReclaimedBytes
+            celebrationTrigger += 1
+            Haptics.success()
+        }
         statusMessage = "Cleanup complete: reclaimed \(Self.formatBytes(result.totalReclaimedBytes)) (\(result.succeededCount) succeeded, \(result.failedCount) failed)."
 
         await runScan()

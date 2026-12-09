@@ -174,11 +174,30 @@ struct QuickFindView: View {
                     }
                 }
             } else {
-                ContentUnavailableView(
-                    "Instant Hybrid Quick Find",
-                    systemImage: "magnifyingglass",
-                    description: Text("Fuses Spotlight metadata, APFS fast scan, Vision OCR, PDF text, and on-device semantic embeddings. Try kind:pdf, ext:swift, >10MB, or ~concept.")
-                )
+                VStack(spacing: 16) {
+                    Spacer()
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 38))
+                        .foregroundStyle(state.theme.accentGradient)
+                    Text("Instant Hybrid Quick Find")
+                        .font(.title3.weight(.semibold))
+                    Text("Fuses Spotlight metadata, APFS fast scan, Vision OCR, PDF text, and on-device semantic embeddings.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 480)
+
+                    HStack(spacing: 8) {
+                        starterChip("Large PDFs", query: "kind:pdf >5MB", icon: "doc.richtext")
+                        starterChip("Huge Videos", query: "kind:video >100MB", icon: "film")
+                        starterChip("Screenshots", query: "kind:image screenshot", icon: "camera.viewfinder")
+                        starterChip("Swift Code", query: "ext:swift", icon: "swift")
+                        starterChip("Apps", query: "kind:app", icon: "app.dashed")
+                        starterChip("~Invoices", query: "mode:semantic invoice", icon: "brain.head.profile")
+                    }
+                    Spacer()
+                }
+                .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
@@ -294,12 +313,25 @@ struct QuickFindView: View {
         state.quickFindQuery = combined.joined(separator: " ")
     }
 
+    private func starterChip(_ label: String, query: String, icon: String) -> some View {
+        Button {
+            Haptics.tap()
+            state.quickFindQuery = query
+        } label: {
+            Label(label, systemImage: icon)
+                .font(.caption.weight(.medium))
+        }
+        .buttonStyle(.bordered)
+        .tint(state.theme.accentColor)
+        .controlSize(.small)
+    }
+
     private func badgeColor(for reason: String) -> Color {
         switch reason {
-        case "OCR Text": return .orange
+        case "OCR Text": return state.theme.growthColor
         case "PDF Text": return .red
-        case "Semantic": return .purple
-        case "Full Text": return .teal
+        case "Semantic": return state.theme.secondaryAccent
+        case "Full Text": return state.theme.reclaimColor
         default: return state.theme.accentColor
         }
     }

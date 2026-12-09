@@ -53,16 +53,27 @@ struct SpaceMapView: View {
 
                     switch state.mapMode {
                     case .sunburst:
+                        let crumbs = state.breadcrumbs
                         NativeSunburstView(
                             root: zoomed,
                             sizeMode: state.sizeMode,
                             selectedPath: selected.path,
                             palette: state.theme.chartPalette,
+                            canGoUp: crumbs.count > 1,
+                            onGoUp: {
+                                if crumbs.count >= 2 {
+                                    let parent = crumbs[crumbs.count - 2]
+                                    state.zoomPath = parent.path
+                                    state.selectedPath = parent.path
+                                    Haptics.tap()
+                                }
+                            },
                             onSelect: { state.selectedPath = $0.path },
                             onDrillDown: { node in
                                 state.selectedPath = node.path
                                 if node.isDirectory && !node.children.isEmpty {
                                     state.zoomPath = node.path
+                                    Haptics.tap()
                                 }
                             }
                         )
@@ -131,6 +142,8 @@ private struct NativeSunburstView: View {
     let sizeMode: SizeMode
     let selectedPath: String
     let palette: [Color]
+    let canGoUp: Bool
+    let onGoUp: () -> Void
     let onSelect: (FileNode) -> Void
     let onDrillDown: (FileNode) -> Void
 
@@ -188,15 +201,16 @@ private struct NativeSunburstView: View {
             ZStack {
                 Canvas { ctx, _ in
                     for arc in currentArcs {
+                        let isHov = arc.node.path == hoveredNode?.path
+                        let isSel = arc.node.path == selectedPath || isHov
                         let rIn = maxR * arc.innerRadiusRatio
-                        let rOut = maxR * arc.outerRadiusRatio
+                        let rOut = maxR * arc.outerRadiusRatio + (isHov ? 5 : 0)
                         var path = Path()
                         path.addArc(center: center, radius: rOut, startAngle: .radians(arc.startAngle), endAngle: .radians(arc.endAngle), clockwise: false)
                         path.addArc(center: center, radius: rIn, startAngle: .radians(arc.endAngle), endAngle: .radians(arc.startAngle), clockwise: true)
                         path.closeSubpath()
 
                         ctx.fill(path, with: .color(arc.color))
-                        let isSel = arc.node.path == selectedPath || arc.node.path == hoveredNode?.path
                         ctx.stroke(
                             path,
                             with: .color(isSel ? .primary : Color(nsColor: .windowBackgroundColor)),
@@ -208,7 +222,11 @@ private struct NativeSunburstView: View {
                 .onContinuousHover { phase in
                     switch phase {
                     case .active(let pt):
-                        hoveredNode = hitTest(point: pt, center: center, maxR: maxR, arcs: currentArcs)
+                        let next = hitTest(point: pt, center: center, maxR: maxR, arcs: currentArcs)
+                        if next?.path != hoveredNode?.path {
+                            hoveredNode = next
+                            if next != nil { Haptics.tap() }
+                        }
                     case .ended:
                         hoveredNode = nil
                     }
@@ -220,12 +238,18 @@ private struct NativeSunburstView: View {
                         } else {
                             onSelect(hit)
                         }
+                    } else if canGoUp {
+                        let dist = hypot(pt.x - center.x, pt.y - center.y)
+                        if dist < maxR * 0.34 {
+                            onGoUp()
+                        }
                     }
                 }
 
                 VStack(spacing: 3) {
                     Text(AppState.formatBytes(sizeMode.bytes(for: displayNode)))
                         .font(.title3.bold().monospacedDigit())
+                        .contentTransition(.numericText())
                     Text(displayNode.name)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -236,6 +260,10 @@ private struct NativeSunburstView: View {
                         Text(String(format: "%.1f%%", pct))
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.secondary)
+                    } else if canGoUp {
+                        Text("← Click center to go up")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
                     }
                 }
                 .allowsHitTesting(false)
@@ -546,7 +574,14 @@ struct InspectorSidebar: View {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                     GridRow {
                         Text("Physical").foregroundStyle(.secondary)
-                        Text(AppState.formatBytes(node.physicalBytes)).bold().monospacedDigit()
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(AppState.formatBytes(node.physicalBytes)).bold().monospacedDigit()
+                            if let analogy = AppState.humanScaleAnalogy(for: node.physicalBytes) {
+                                Text(analogy)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     GridRow {
                         Text("Logical").foregroundStyle(.secondary)
