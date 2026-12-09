@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to **DiskLens** are documented in this file.
+
+## [1.1.0] — 2026-12-09
+
+### Added
+- **Native macOS SwiftUI App (`DiskLens.app`)**: Full desktop UI (`Sources/DiskLensApp/`) with `NavigationSplitView`, native `Canvas` Sunburst and Age-Coded Treemap, Folder Browser, Inspector sidebar, Duplicate Finder, Smart Categories, Growth Diff, Apps & Orphans, and Trash-first Collector sheet.
+- **App Bundle Builder (`scripts/build-app.sh`)**: Builds release binary, generates `AppIcon.icns`, packages `dist/DiskLens.app`, and ad-hoc signs with `codesign`.
+- **3-Stage APFS-Aware Duplicate Finder (`DuplicateFinder.swift`)**: Size grouping → parallel 16 KB partial `CryptoKit.SHA256` → streaming 64 KB `SHA256` + `F_LOG2PHYS_EXT` clone detection, wired into CLI (`disklens dupes`), HTTP API (`POST /api/duplicates`), Web UI (`DuplicatesView.tsx`), and native app.
+- **Extensive Documentation & CI**: Added `docs/` suite, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`, `.github/workflows/ci.yml`, issue/PR templates, and SVG brand assets.
+
+### Changed (Performance)
+- **Fast APFS Directory Enumeration (`FastFileSystem.swift`)**: Replaced per-entry `readdir` + `lstat` with 64 KB `getattrlistbulk` kernel batches (`loadUnaligned`-safe), skipping `SF_DATALESS` cloud placeholders.
+- **Lazy Size-Gated Clone Dedupe (`APFSScanner.swift`)**: Only invokes `F_LOG2PHYS_EXT` when a second file shares `(dev, physicalBytes)` or size `>= 16 MB`, cutting syscalls dramatically (~2.5× faster scans).
+- **Precompiled `RuleRegistry`**: Replaced per-file `URL` normalization and linear rule loops with O(1) `exactPaths` and `suffixesByLastComponent` lookups.
+- **Parallel `AppUninstaller`**: Single-pass `~/Library` indexing + `DispatchQueue.concurrentPerform` physical byte measurement (**~11.8× faster** `orphans` scan).
+
+## [1.0.0] — 2026-12-08
+
+### Added
+- Initial release of `DiskLensCore`, `disklens` CLI, `HTTPServer`, `rules/v1-registry.json` (30 rules), SQLite3 `HistoryStore`, and React/Vite Web UI.

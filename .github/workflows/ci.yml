@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Run Swift unit & APFS integration tests
+        run: swift test
+
+      - name: Build release CLI & native macOS app
+        run: |
+          swift build -c release --product disklens
+          swift build -c release --product DiskLensApp
+
+      - name: Run Web UI tests & production build
+        working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Run full-stack E2E sandbox tests
+        run: node scripts/run-e2e.mjs
