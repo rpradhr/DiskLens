@@ -43,7 +43,7 @@
         <p class="hero-subtitle">A native Apple Silicon storage map, duplicate finder, and offline file search built for macOS.</p>
         <div class="hero-cta-wrap">
           <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.4.0/DiskLens-1.4.0.dmg" download="DiskLens-1.4.0.dmg">
-            Download DiskLens.dmg
+            Download for macOS
           </a>
           <p class="cta-meta">macOS 14 Sonoma or later · Apple Silicon · v1.4.0 (1.9 MB) · Free and open source</p>
         </div>
@@ -328,20 +328,23 @@
 
         <div class="download-actions">
           <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.4.0/DiskLens-1.4.0.dmg" download="DiskLens-1.4.0.dmg">
-            Download DiskLens 1.4.0 (.dmg)
+            Download DiskLens 1.4.0 for macOS
           </a>
           <p class="cta-meta">macOS 14.0+ · Apple Silicon · 1.9 MB · MIT License</p>
         </div>
 
-        <div class="verify-box">
-          <div class="verify-head">
-            <span>Verify SHA-256 checksum in Terminal</span>
-            <button type="button" class="copy-btn" id="copy-sha-btn">Copy command</button>
-          </div>
-          <pre class="verify-code"><code id="sha-command">shasum -a 256 DiskLens-1.4.0.dmg
+        <details class="verify-details">
+          <summary>Verify SHA-256 checksum &amp; first-launch note</summary>
+          <div class="verify-box">
+            <div class="verify-head">
+              <span>Verify SHA-256 checksum in Terminal</span>
+              <button type="button" class="copy-btn" id="copy-sha-btn">Copy command</button>
+            </div>
+            <pre class="verify-code"><code id="sha-command">shasum -a 256 DiskLens-1.4.0.dmg
 # Expected: 9bf7345746667b1a5e7e4c2713ca59d7b3885f9aa6d0a5093be0ea976cd48d36</code></pre>
-          <p class="verify-note">First launch note: DiskLens is ad-hoc signed for open-source distribution. If macOS asks on first open, right-click DiskLens.app in Applications and choose Open once, or build locally from source with <code>bash scripts/build-dmg.sh</code>.</p>
-        </div>
+            <p class="verify-note">First launch note: DiskLens is ad-hoc signed for open-source distribution. If macOS asks on first open, right-click DiskLens.app in Applications and choose Open once, or build locally from source with <code>bash scripts/build-dmg.sh</code>.</p>
+          </div>
+        </details>
       </div>
     </section>
   </main>
