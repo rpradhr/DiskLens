@@ -1,0 +1,286 @@
+import Foundation
+import SwiftUI
+import AppKit
+import Observation
+import DiskLensCore
+
+enum SidebarSection: String, CaseIterable, Identifiable {
+    case spaceMap = "Space Map"
+    case duplicates = "Duplicates"
+    case categories = "Smart Categories"
+    case growthDiff = "Growth Diff"
+    case appsOrphans = "Apps & Orphans"
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .spaceMap: return "chart.pie.fill"
+        case .duplicates: return "doc.on.doc.fill"
+        case .categories: return "sparkles"
+        case .growthDiff: return "chart.line.uptrend.xyaxis"
+        case .appsOrphans: return "app.badge.checkmark"
+        }
+    }
+}
+
+enum SizeMode: String, CaseIterable, Identifiable {
+    case physical = "Physical"
+    case logical = "Logical"
+
+    var id: String { rawValue }
+
+    func bytes(for node: FileNode) -> Int64 {
+        self == .physical ? node.physicalBytes : node.logicalBytes
+    }
+}
+
+enum MapMode: String, CaseIterable, Identifiable {
+    case sunburst = "Sunburst"
+    case treemap = "Treemap"
+    case browser = "Browser"
+
+    var id: String { rawValue }
+}
+
+@MainActor
+@Observable
+final class AppState {
+    var scanPath: String = FileManager.default.homeDirectoryForCurrentUser.path
+    var scanResult: ScanResult?
+    var volumeInfo: HiddenSpaceInfo?
+
+    var activeSection: SidebarSection = .spaceMap
+    var sizeMode: SizeMode = .physical
+    var mapMode: MapMode = .sunburst
+
+    var zoomPath: String = ""
+    var selectedPath: String = ""
+
+    var duplicateReport: DuplicateScanReport?
+    var dupeMinSizeBytes: Int64 = 1_048_576
+
+    var diffWindow: String = "7d"
+    var diffReport: GrowthDiffReport?
+    var appsReport: AppsAndOrphansReport?
+
+    var stagedActions: [CollectorAction] = []
+    var isCollectorPresented: Bool = false
+    var skipTrash: Bool = false
+    var dryRunReport: DryRunReport?
+
+    var isScanning: Bool = false
+    var isScanningDupes: Bool = false
+    var isLoadingApps: Bool = false
+    var isExecutingCollector: Bool = false
+
+    var statusMessage: String?
+    var errorMessage: String?
+
+    private let registry: RuleRegistry
+    private let scanner: APFSScanner
+    private let historyStore: HistoryStore
+    private let collector: CollectorEngine
+    private let duplicateFinder: DuplicateFinder
+    private let hiddenInspector: HiddenSpaceInspector
+    private let uninstaller: AppUninstaller
+
+    init() {
+        let reg = (try? RuleRegistry.load()) ?? RuleRegistry(rules: RuleRegistry.embeddedDefaultRules)
+        self.registry = reg
+        self.hiddenInspector = HiddenSpaceInspector()
+        self.scanner = APFSScanner(ruleRegistry: reg, hiddenSpaceInspector: hiddenInspector)
+        self.historyStore = HistoryStore()
+        self.collector = CollectorEngine(safetyGuard: SafetyGuard(ruleRegistry: reg), snapshotInspector: hiddenInspector)
+        self.duplicateFinder = DuplicateFinder()
+        self.uninstaller = AppUninstaller()
+        self.volumeInfo = hiddenInspector.inspect(volumePath: "/")
+    }
+
+    var zoomedNode: FileNode? {
+        guard let root = scanResult?.rootNode else { return nil }
+        return Self.findNode(in: root, path: zoomPath) ?? root
+    }
+
+    var selectedNode: FileNode? {
+        guard let root = scanResult?.rootNode else { return nil }
+        return Self.findNode(in: root, path: selectedPath) ?? zoomedNode ?? root
+    }
+
+    var breadcrumbs: [FileNode] {
+        guard let root = scanResult?.rootNode, let zoom = zoomedNode else { return [] }
+        return Self.resolveTrail(from: root, to: zoom.path)
+    }
+
+    var stagedPathSet: Set<String> {
+        Set(stagedActions.map(\.path))
+    }
+
+    var totalStagedBytes: Int64 {
+        stagedActions.reduce(0) { $0 + max(0, $1.estimatedBytes) }
+    }
+
+    func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Select Folder"
+        panel.directoryURL = URL(fileURLWithPath: scanPath)
+        if panel.runModal() == .OK, let url = panel.url {
+            scanPath = url.path
+            Task {
+                await runScan()
+                if activeSection == .duplicates {
+                    await runDuplicateScan()
+                }
+            }
+        }
+    }
+
+    func runScan() async {
+        let target = scanPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty else { return }
+        isScanning = true
+        errorMessage = nil
+        do {
+            let result = try await Task.detached(priority: .userInitiated) { [scanner, historyStore] in
+                let res = try await scanner.scan(rootPath: target, maxDepth: 6)
+                historyStore.recordSnapshot(from: res)
+                return res
+            }.value
+            scanResult = result
+            volumeInfo = result.hiddenSpace
+            zoomPath = result.rootNode.path
+            selectedPath = result.rootNode.children.first?.path ?? result.rootNode.path
+            if activeSection == .growthDiff {
+                await loadDiff()
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isScanning = false
+    }
+
+    func runDuplicateScan() async {
+        let target = scanPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty else { return }
+        isScanningDupes = true
+        errorMessage = nil
+        let minSize = dupeMinSizeBytes
+        do {
+            let report = try await Task.detached(priority: .userInitiated) { [duplicateFinder] in
+                try await duplicateFinder.findDuplicates(
+                    rootPath: target,
+                    options: DuplicateFinder.Options(minSizeBytes: minSize, maxGroups: 300, skipAppBundles: true)
+                )
+            }.value
+            duplicateReport = report
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isScanningDupes = false
+    }
+
+    func loadDiff() async {
+        let root = scanResult?.summary.rootPath ?? scanPath
+        let window = diffWindow
+        let report = await Task.detached(priority: .userInitiated) { [historyStore] in
+            historyStore.computeDiff(rootPath: root, window: window)
+        }.value
+        diffReport = report
+    }
+
+    func loadAppsAndOrphans(force: Bool = false) async {
+        if appsReport != nil && !force { return }
+        isLoadingApps = true
+        let report = await Task.detached(priority: .userInitiated) { [uninstaller] in
+            uninstaller.scanAppsAndOrphans()
+        }.value
+        appsReport = report
+        isLoadingApps = false
+    }
+
+    func stage(_ action: CollectorAction) {
+        if stagedActions.contains(where: { $0.path == action.path && $0.kind == action.kind }) {
+            return
+        }
+        stagedActions.append(action)
+    }
+
+    func unstage(path: String, kind: CollectorActionKind) {
+        stagedActions.removeAll { $0.path == path && $0.kind == kind }
+    }
+
+    func refreshDryRun() {
+        if stagedActions.isEmpty {
+            dryRunReport = nil
+            return
+        }
+        dryRunReport = collector.dryRun(actions: stagedActions, skipTrash: skipTrash)
+    }
+
+    func executeCollector(confirmPermanent: Bool) async {
+        guard !stagedActions.isEmpty else { return }
+        isExecutingCollector = true
+        errorMessage = nil
+        let actions = stagedActions
+        let skip = skipTrash
+        let result = await Task.detached(priority: .userInitiated) { [collector] in
+            collector.execute(actions: actions, skipTrash: skip, confirmPermanentDelete: confirmPermanent)
+        }.value
+
+        isCollectorPresented = false
+        stagedActions.removeAll()
+        dryRunReport = nil
+        isExecutingCollector = false
+        statusMessage = "Cleanup complete: reclaimed \(Self.formatBytes(result.totalReclaimedBytes)) (\(result.succeededCount) succeeded, \(result.failedCount) failed)."
+
+        await runScan()
+        if activeSection == .duplicates {
+            await runDuplicateScan()
+        }
+        if activeSection == .appsOrphans {
+            await loadAppsAndOrphans(force: true)
+        }
+    }
+
+    func revealInFinder(_ path: String) {
+        let url = URL(fileURLWithPath: path)
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    func quickLook(_ path: String) {
+        _ = SystemActions.quickLook(path: path)
+    }
+
+    static func formatBytes(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    static func findNode(in root: FileNode, path: String) -> FileNode? {
+        if root.path == path { return root }
+        for child in root.children {
+            if path == child.path || path.hasPrefix(child.path + "/") || root.path == "/" {
+                if let found = findNode(in: child, path: path) {
+                    return found
+                }
+            }
+        }
+        return nil
+    }
+
+    static func resolveTrail(from root: FileNode, to targetPath: String) -> [FileNode] {
+        var trail: [FileNode] = [root]
+        if root.path == targetPath { return trail }
+        var current = root
+        while current.path != targetPath {
+            guard let next = current.children.first(where: { targetPath == $0.path || targetPath.hasPrefix($0.path + "/") }) else {
+                break
+            }
+            trail.append(next)
+            current = next
+        }
+        return trail
+    }
+}

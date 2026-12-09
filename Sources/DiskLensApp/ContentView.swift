@@ -1,0 +1,269 @@
+import SwiftUI
+import DiskLensCore
+
+struct ContentView: View {
+    @Bindable var state: AppState
+
+    var body: some View {
+        NavigationSplitView {
+            List(SidebarSection.allCases, selection: $state.activeSection) { section in
+                NavigationLink(value: section) {
+                    HStack {
+                        Label(section.rawValue, systemImage: section.symbol)
+                        Spacer()
+                        if section == .categories, let count = state.scanResult?.categoryMatches.count, count > 0 {
+                            Text("\(count)")
+                                .font(.caption2.monospacedDigit())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(.secondary.opacity(0.16), in: Capsule())
+                        } else if section == .duplicates, let count = state.duplicateReport?.groupCount, count > 0 {
+                            Text("\(count)")
+                                .font(.caption2.monospacedDigit())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.accentColor.opacity(0.18), in: Capsule())
+                        }
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+            .safeAreaInset(edge: .top) {
+                HStack(spacing: 9) {
+                    StrataDiscIcon()
+                        .frame(width: 24, height: 24)
+                    Text("DiskLens")
+                        .font(.headline)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 4)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let vol = state.volumeInfo {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Divider()
+                        Text("Macintosh HD")
+                            .font(.caption.weight(.semibold))
+                        ProgressView(
+                            value: Double(max(0, vol.volumeUsedBytes)),
+                            total: Double(max(1, vol.volumeTotalBytes))
+                        )
+                        .tint(vol.volumeAvailableBytes < 50_000_000_000 ? .orange : .accentColor)
+                        HStack {
+                            Text("\(AppState.formatBytes(vol.volumeAvailableBytes)) free")
+                            Spacer()
+                            if vol.purgeableBytes > 0 {
+                                Text("\(AppState.formatBytes(vol.purgeableBytes)) purgeable")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .font(.caption2.monospacedDigit())
+                    }
+                    .padding(12)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 260)
+        } detail: {
+            VStack(spacing: 0) {
+                if let err = state.errorMessage {
+                    HStack {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                        Text(err)
+                            .font(.callout)
+                        Spacer()
+                        Button("Dismiss") { state.errorMessage = nil }
+                            .buttonStyle(.borderless)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.red.opacity(0.1))
+                }
+
+                if let status = state.statusMessage {
+                    HStack {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                        Text(status)
+                            .font(.callout)
+                        Spacer()
+                        Button("Dismiss") { state.statusMessage = nil }
+                            .buttonStyle(.borderless)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.green.opacity(0.1))
+                }
+
+                if let summary = state.scanResult?.summary, let hidden = state.scanResult?.hiddenSpace {
+                    HiddenSpaceStrip(summary: summary, hidden: hidden, state: state)
+                    Divider()
+                }
+
+                Group {
+                    switch state.activeSection {
+                    case .spaceMap:
+                        SpaceMapView(state: state)
+                    case .duplicates:
+                        DuplicatesView(state: state)
+                    case .categories:
+                        SmartCategoriesView(state: state)
+                    case .growthDiff:
+                        GrowthDiffView(state: state)
+                    case .appsOrphans:
+                        AppsOrphansView(state: state)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .toolbar {
+                ToolbarItemGroup(placement: .navigation) {
+                    Button {
+                        state.chooseFolder()
+                    } label: {
+                        Label("Choose Folder", systemImage: "folder")
+                    }
+                    .help("Choose folder to scan (⌘O)")
+
+                    TextField("Path", text: $state.scanPath)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(minWidth: 220, idealWidth: 300)
+                        .onSubmit {
+                            Task { await state.runScan() }
+                        }
+
+                    Button {
+                        Task { await state.runScan() }
+                    } label: {
+                        if state.isScanning {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Label("Scan", systemImage: "arrow.clockwise")
+                        }
+                    }
+                    .disabled(state.isScanning)
+                    .help("Scan folder (⌘R)")
+                }
+
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Picker("Accounting", selection: $state.sizeMode) {
+                        ForEach(SizeMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 150)
+
+                    Button {
+                        state.isCollectorPresented = true
+                    } label: {
+                        Label(
+                            "Collector (\(state.stagedActions.count)) · \(AppState.formatBytes(state.totalStagedBytes))",
+                            systemImage: "trash"
+                        )
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .help("Open Collector Basket (⌘K)")
+                }
+            }
+        }
+        .sheet(isPresented: $state.isCollectorPresented) {
+            CollectorSheetView(state: state)
+        }
+        .task {
+            if state.scanResult == nil {
+                await state.runScan()
+            }
+        }
+        .onChange(of: state.activeSection) { _, section in
+            if section == .growthDiff {
+                Task { await state.loadDiff() }
+            } else if section == .appsOrphans {
+                Task { await state.loadAppsAndOrphans() }
+            }
+        }
+    }
+}
+
+private struct HiddenSpaceStrip: View {
+    let summary: ScanSummary
+    let hidden: HiddenSpaceInfo
+    let state: AppState
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 18) {
+                MetricPill(title: "Physical", value: AppState.formatBytes(summary.totalPhysicalBytes))
+                MetricPill(title: "Logical", value: AppState.formatBytes(summary.totalLogicalBytes))
+                MetricPill(title: "APFS Clones Saved", value: AppState.formatBytes(summary.cloneSavingsBytes))
+                MetricPill(title: "Hard Links Deduped", value: AppState.formatBytes(summary.hardLinkDedupeBytes))
+                MetricPill(title: "Files", value: "\(summary.fileCount.formatted())")
+                MetricPill(title: "Scan Time", value: "\(summary.durationMs) ms")
+                if !hidden.localSnapshots.isEmpty {
+                    Button("Purge \(hidden.localSnapshots.count) Snapshot(s)") {
+                        for snap in hidden.localSnapshots {
+                            state.stage(CollectorAction(
+                                kind: .purgeSnapshot,
+                                path: snap.dateString,
+                                label: "Time Machine Snapshot \(snap.dateString)",
+                                estimatedBytes: hidden.purgeableBytes,
+                                safetyTier: .safeToPurge
+                            ))
+                        }
+                        state.isCollectorPresented = true
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(.bar)
+    }
+}
+
+private struct MetricPill: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.caption.weight(.semibold).monospacedDigit())
+        }
+    }
+}
+
+private struct StrataDiscIcon: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color(red: 0.094, green: 0.094, blue: 0.106))
+            VStack(spacing: -2.5) {
+                ZStack {
+                    Ellipse()
+                        .fill(Color(red: 0.973, green: 0.980, blue: 0.988).opacity(0.92))
+                        .overlay(Ellipse().stroke(Color.white, lineWidth: 0.8))
+                        .frame(width: 14, height: 5.5)
+                    Ellipse()
+                        .fill(Color(red: 0.094, green: 0.094, blue: 0.106))
+                        .frame(width: 4.2, height: 1.6)
+                }
+                Ellipse()
+                    .fill(Color(red: 0.078, green: 0.722, blue: 0.651).opacity(0.32))
+                    .overlay(Ellipse().stroke(Color(red: 0.176, green: 0.831, blue: 0.749), lineWidth: 0.9))
+                    .frame(width: 14, height: 5.5)
+                Ellipse()
+                    .fill(Color(red: 0.231, green: 0.510, blue: 0.965).opacity(0.28))
+                    .overlay(Ellipse().stroke(Color(red: 0.376, green: 0.647, blue: 0.980), lineWidth: 0.9))
+                    .frame(width: 14, height: 5.5)
+            }
+        }
+    }
+}
