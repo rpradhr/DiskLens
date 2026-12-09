@@ -1,0 +1,28 @@
+# Swift / Xcode / Build Artifacts
+.build/
+.swiftpm/
+dist/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+*.xcuserstate
+
+# Node / Web UI
+web/node_modules/
+web/dist/
+web/tsconfig.tsbuildinfo
+web/.vite/
+
+# macOS & Editor
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Runtime / Database / Logs
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+.env

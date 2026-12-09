@@ -1,0 +1,441 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-08",
+  "rules": [
+    {
+      "id": "xcode-derived-data",
+      "name": "Xcode DerivedData",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Developer/Xcode/DerivedData",
+        "Library/Developer/Xcode/DerivedData"
+      ],
+      "plainEnglishReason": "Temporary build products and compiler indices created by Xcode. Safe to remove; Xcode rebuilds them on your next project build.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "rm -rf ~/Library/Developer/Xcode/DerivedData/*"
+    },
+    {
+      "id": "xcode-core-simulator",
+      "name": "Xcode CoreSimulator Devices & Runtimes",
+      "category": "developer",
+      "safetyTier": "safe_to_purge",
+      "pathPatterns": [
+        "~/Library/Developer/CoreSimulator/Devices",
+        "~/Library/Developer/CoreSimulator/Caches",
+        "Library/Developer/CoreSimulator/Devices",
+        "Library/Developer/CoreSimulator/Caches"
+      ],
+      "plainEnglishReason": "iOS, watchOS, and visionOS simulator device images and caches. Older runtimes can be purged safely and re-downloaded from Xcode if needed.",
+      "rebuildsAutomatically": false,
+      "evictOnly": false,
+      "cliHint": "xcrun simctl delete unavailable"
+    },
+    {
+      "id": "xcode-archives",
+      "name": "Xcode Archives",
+      "category": "developer",
+      "safetyTier": "user_data_caution",
+      "pathPatterns": [
+        "~/Library/Developer/Xcode/Archives",
+        "Library/Developer/Xcode/Archives"
+      ],
+      "plainEnglishReason": "Signed app archives and dSYM symbolication bundles from past releases. Keep archives for shipped versions unless you no longer need crash symbolication.",
+      "rebuildsAutomatically": false,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "xcode-device-support",
+      "name": "Xcode iOS DeviceSupport",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Developer/Xcode/iOS DeviceSupport",
+        "Library/Developer/Xcode/iOS DeviceSupport"
+      ],
+      "plainEnglishReason": "Debug symbols extracted from connected iPhones and iPads. Xcode re-extracts symbols automatically the next time a device is plugged in.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "homebrew-cache",
+      "name": "Homebrew Download Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Caches/Homebrew",
+        "Library/Caches/Homebrew"
+      ],
+      "plainEnglishReason": "Downloaded bottle tarballs and source archives kept after Homebrew installs or upgrades packages. Installed formulae stay intact.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "brew cleanup --prune=all"
+    },
+    {
+      "id": "npm-cache",
+      "name": "npm Package Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/.npm",
+        ".npm"
+      ],
+      "plainEnglishReason": "Cached JavaScript tarballs downloaded by npm. Safe to clear; npm re-fetches packages from the registry on demand.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "npm cache clean --force"
+    },
+    {
+      "id": "pnpm-store",
+      "name": "pnpm Content-Addressable Store",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/pnpm/store",
+        "~/.local/share/pnpm/store",
+        "Library/pnpm/store"
+      ],
+      "plainEnglishReason": "Global hard-linked package store used by pnpm. Unreferenced packages accumulate over time and can be pruned safely.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "pnpm store prune"
+    },
+    {
+      "id": "yarn-cache",
+      "name": "Yarn Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Caches/Yarn",
+        "~/.yarn/cache",
+        "Library/Caches/Yarn"
+      ],
+      "plainEnglishReason": "Downloaded dependency archives cached by Yarn. Clearing this does not affect existing node_modules folders.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "yarn cache clean"
+    },
+    {
+      "id": "pip-cache",
+      "name": "Python pip Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Caches/pip",
+        "Library/Caches/pip"
+      ],
+      "plainEnglishReason": "Cached Python wheels and source distributions downloaded by pip. Virtual environments remain unaffected.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "pip cache purge"
+    },
+    {
+      "id": "uv-cache",
+      "name": "uv Python Package Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/.cache/uv",
+        ".cache/uv"
+      ],
+      "plainEnglishReason": "Cached Python wheels, source builds, and archives managed by uv. Existing project environments continue working.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "uv cache prune"
+    },
+    {
+      "id": "cargo-cache",
+      "name": "Rust Cargo Registry & Git Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/.cargo/registry/cache",
+        "~/.cargo/git/db",
+        ".cargo/registry/cache",
+        ".cargo/git/db"
+      ],
+      "plainEnglishReason": "Downloaded crate archives and bare git clones used by Cargo. Re-downloaded automatically during future builds.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "go-cache",
+      "name": "Go Build & Module Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Caches/go-build",
+        "~/go/pkg/mod/cache",
+        "Library/Caches/go-build"
+      ],
+      "plainEnglishReason": "Compiled Go object cache and downloaded module zip archives. Safe to clear without affecting source repositories.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "go clean -cache -modcache"
+    },
+    {
+      "id": "gradle-cache",
+      "name": "Gradle Dependency & Build Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/.gradle/caches",
+        ".gradle/caches"
+      ],
+      "plainEnglishReason": "Cached JVM dependencies and build outputs managed by Gradle. Safe to remove; Gradle re-downloads dependencies on the next build.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "cocoapods-cache",
+      "name": "CocoaPods Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Caches/CocoaPods",
+        "Library/Caches/CocoaPods"
+      ],
+      "plainEnglishReason": "Cached podspec repositories and downloaded pod archives. Existing Pods directories in projects are untouched.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "pod cache clean --all"
+    },
+    {
+      "id": "swiftpm-cache",
+      "name": "Swift Package Manager Cache",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Caches/org.swift.swiftpm",
+        "Library/Caches/org.swift.swiftpm"
+      ],
+      "plainEnglishReason": "Cached SwiftPM git repositories and artifact bundles. Safe to purge; SwiftPM re-fetches packages when resolving.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": "swift package purge-cache"
+    },
+    {
+      "id": "docker-desktop-data",
+      "name": "Docker Desktop VM & Image Store",
+      "category": "containers",
+      "safetyTier": "user_data_caution",
+      "pathPatterns": [
+        "~/Library/Containers/com.docker.docker/Data/vms",
+        "Library/Containers/com.docker.docker/Data/vms"
+      ],
+      "plainEnglishReason": "Virtual disk images containing all Docker containers, images, and volumes. Prefer pruning unused images inside Docker before deleting this raw disk.",
+      "rebuildsAutomatically": false,
+      "evictOnly": false,
+      "cliHint": "docker system prune -a"
+    },
+    {
+      "id": "orbstack-data",
+      "name": "OrbStack Containers & Linux Machines",
+      "category": "containers",
+      "safetyTier": "user_data_caution",
+      "pathPatterns": [
+        "~/Library/Group Containers/HUAQ24HBR6.dev.orbstack/data",
+        "~/OrbStack"
+      ],
+      "plainEnglishReason": "Backing storage for OrbStack containers and Linux VMs. Inspect active machines before removing to avoid losing local container volumes.",
+      "rebuildsAutomatically": false,
+      "evictOnly": false,
+      "cliHint": "orb delete"
+    },
+    {
+      "id": "ollama-models",
+      "name": "Ollama Local LLM Weights",
+      "category": "ai",
+      "safetyTier": "safe_to_purge",
+      "pathPatterns": [
+        "~/.ollama/models",
+        ".ollama/models"
+      ],
+      "plainEnglishReason": "Downloaded local LLM weight blobs (often 4 GB to 70 GB each). Safe to purge unused models; re-pull anytime with ollama pull.",
+      "rebuildsAutomatically": false,
+      "evictOnly": false,
+      "cliHint": "ollama list"
+    },
+    {
+      "id": "huggingface-cache",
+      "name": "Hugging Face Hub Model Cache",
+      "category": "ai",
+      "safetyTier": "safe_to_purge",
+      "pathPatterns": [
+        "~/.cache/huggingface",
+        ".cache/huggingface"
+      ],
+      "plainEnglishReason": "Downloaded Transformers, Diffusers, and GGUF model snapshots from Hugging Face Hub. Re-downloaded automatically when scripts run.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "lm-studio-models",
+      "name": "LM Studio Downloaded Models",
+      "category": "ai",
+      "safetyTier": "safe_to_purge",
+      "pathPatterns": [
+        "~/.cache/lm-studio",
+        "~/.lmstudio/models",
+        ".cache/lm-studio"
+      ],
+      "plainEnglishReason": "Quantized GGUF and MLX model weights stored by LM Studio. Safe to delete models you no longer run locally.",
+      "rebuildsAutomatically": false,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "cursor-cache",
+      "name": "Cursor IDE Caches & Workspace Storage",
+      "category": "ai",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Application Support/Cursor/Cache",
+        "~/Library/Application Support/Cursor/CachedData",
+        "~/Library/Application Support/Cursor/User/workspaceStorage",
+        "Library/Application Support/Cursor/Cache",
+        "Library/Application Support/Cursor/User/workspaceStorage"
+      ],
+      "plainEnglishReason": "Browser engine caches and per-project AI indexing databases for Cursor. Safe to clear; active settings and extensions are stored elsewhere.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "claude-code-cache",
+      "name": "Claude Code Session & Tool Cache",
+      "category": "ai",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/.claude/projects",
+        "~/.claude/debug",
+        ".claude/projects"
+      ],
+      "plainEnglishReason": "Local conversation transcripts and debug logs saved by Claude Code. Safe to prune old sessions without affecting CLI configuration.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "vscode-cache",
+      "name": "VS Code Caches & Workspace Storage",
+      "category": "developer",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Application Support/Code/Cache",
+        "~/Library/Application Support/Code/CachedData",
+        "~/Library/Application Support/Code/User/workspaceStorage",
+        "Library/Application Support/Code/Cache"
+      ],
+      "plainEnglishReason": "Electron renderer caches and language-server workspace indices for Visual Studio Code. Rebuilt automatically on launch.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "macos-user-caches",
+      "name": "macOS User Application Caches",
+      "category": "macos",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Caches",
+        "Library/Caches"
+      ],
+      "plainEnglishReason": "General application caches in your user Library. Apps recreate needed entries automatically, though first launch may be slightly slower.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "macos-user-logs",
+      "name": "macOS User Diagnostic & App Logs",
+      "category": "macos",
+      "safetyTier": "safe_to_purge",
+      "pathPatterns": [
+        "~/Library/Logs",
+        "Library/Logs"
+      ],
+      "plainEnglishReason": "Plain-text diagnostic and crash logs written by macOS apps. Safe to purge unless you are actively debugging a recent crash.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "chrome-browser-cache",
+      "name": "Google Chrome Cache",
+      "category": "macos",
+      "safetyTier": "regenerable_cache",
+      "pathPatterns": [
+        "~/Library/Caches/Google/Chrome",
+        "Library/Caches/Google/Chrome"
+      ],
+      "plainEnglishReason": "Cached web assets and media segments stored by Chrome. Bookmarks, history, passwords, and open tabs are unaffected.",
+      "rebuildsAutomatically": true,
+      "evictOnly": false,
+      "cliHint": null
+    },
+    {
+      "id": "icloud-drive-local",
+      "name": "iCloud Drive Local Cache",
+      "category": "cloud",
+      "safetyTier": "evict_local_only",
+      "pathPatterns": [
+        "~/Library/Mobile Documents",
+        "Library/Mobile Documents"
+      ],
+      "plainEnglishReason": "Cloud-synced files managed by iCloud Drive. Never delete these directly; use Evict Local Copy to free SSD space while keeping files in iCloud.",
+      "rebuildsAutomatically": false,
+      "evictOnly": true,
+      "cliHint": "brctl evict <path>"
+    },
+    {
+      "id": "google-drive-local",
+      "name": "Google Drive Local Cache",
+      "category": "cloud",
+      "safetyTier": "evict_local_only",
+      "pathPatterns": [
+        "~/Library/CloudStorage/GoogleDrive*",
+        "Library/CloudStorage/GoogleDrive*"
+      ],
+      "plainEnglishReason": "Cloud-synced files mounted by Google Drive File Provider. Evict local copies instead of deleting to avoid removing files from Google Drive.",
+      "rebuildsAutomatically": false,
+      "evictOnly": true,
+      "cliHint": null
+    },
+    {
+      "id": "dropbox-local",
+      "name": "Dropbox Local Synced Folder",
+      "category": "cloud",
+      "safetyTier": "evict_local_only",
+      "pathPatterns": [
+        "~/Library/CloudStorage/Dropbox*",
+        "~/Dropbox",
+        "Library/CloudStorage/Dropbox*"
+      ],
+      "plainEnglishReason": "Cloud-synced Dropbox files. Deleting files here removes them across all synced devices; use local eviction or selective sync instead.",
+      "rebuildsAutomatically": false,
+      "evictOnly": true,
+      "cliHint": null
+    },
+    {
+      "id": "onedrive-local",
+      "name": "OneDrive Local Cache",
+      "category": "cloud",
+      "safetyTier": "evict_local_only",
+      "pathPatterns": [
+        "~/Library/CloudStorage/OneDrive*",
+        "Library/CloudStorage/OneDrive*"
+      ],
+      "plainEnglishReason": "Cloud-synced Microsoft OneDrive files. Evict local copies to reclaim SSD space without deleting remote cloud files.",
+      "rebuildsAutomatically": false,
+      "evictOnly": true,
+      "cliHint": null
+    }
+  ]
+}
