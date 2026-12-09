@@ -152,6 +152,12 @@ public final class LocalHTTPServer: @unchecked Sendable {
                 let info = hiddenInspector.inspect(volumePath: "/")
                 writeJSON(fd: fd, status: "200 OK", data: try encoder.encode(info))
 
+            case ("GET", "/api/drives"):
+                let drives = await Task.detached {
+                    DriveHealthInspector().inspectConnectedDrives()
+                }.value
+                writeJSON(fd: fd, status: "200 OK", data: try encoder.encode(drives))
+
             case ("GET", "/api/rules"):
                 writeJSON(fd: fd, status: "200 OK", data: try encoder.encode(registry.rules))
 

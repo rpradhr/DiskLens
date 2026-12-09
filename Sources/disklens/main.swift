@@ -217,6 +217,17 @@ struct DiskLensCLI {
                     }
                 }
 
+            case "drives":
+                let drives = DriveHealthInspector().inspectConnectedDrives()
+                if jsonOutput {
+                    try printJSON(drives)
+                } else {
+                    print("Connected Drives (\(drives.count)):")
+                    for d in drives {
+                        print("  [\(d.healthStatus.label) \(d.healthScore)/100] \(d.volumeName) (\(d.mountPoint)) — \(d.deviceModel) · \(d.protocolName) · \(d.filesystem) · SMART: \(d.smartStatus) · Free: \(formatBytes(d.availableBytes))/\(formatBytes(d.totalBytes))")
+                    }
+                }
+
             case "serve":
                 let host = valueForFlag("--host", in: rest) ?? "127.0.0.1"
                 let port = valueForFlag("--port", in: rest).flatMap(UInt16.init) ?? 7420
@@ -368,6 +379,7 @@ struct DiskLensCLI {
           disklens clean [path] [--dry-run | --apply] [--skip-trash --confirm-permanent] [--category C] [--json]
           disklens snapshots [--purge <date>] [--dry-run | --apply] [--json]
           disklens orphans [--apps-dir D] [--library-dir D] [--json]
+          disklens drives [--json]
           disklens rules [--rules P] [--json]
           disklens serve [--host 127.0.0.1] [--port 7420] [--root P] [--static web/dist] [--db-path P] [--rules P]
         """)

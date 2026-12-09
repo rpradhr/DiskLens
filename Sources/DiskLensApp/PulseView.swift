@@ -1,36 +1,37 @@
 import SwiftUI
 import DiskLensCore
 
-struct BentoOverviewView: View {
+struct PulseView: View {
     @Bindable var state: AppState
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 if let insight = state.topInsight {
                     StorageInsightBanner(insight: insight, state: state)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
 
-                // Asymmetric Material 3 Expressive Bento Grid
-                HStack(alignment: .top, spacing: 16) {
-                    // Tall Left Card: Storage Map
-                    BentoStorageMapCard(state: state)
-                        .frame(maxWidth: .infinity, minHeight: 450)
+                // Connected Drives & Hardware Health Deck
+                ConnectedDrivesDeck(state: state)
 
-                    // Right 2x2 Bento Grid
+                // Pulse Telemetry Grid
+                HStack(alignment: .top, spacing: 16) {
+                    PulseStorageMapCard(state: state)
+                        .frame(maxWidth: .infinity, minHeight: 430)
+
                     VStack(spacing: 16) {
                         HStack(spacing: 16) {
-                            BentoSafeCleanCard(state: state)
-                                .frame(maxWidth: .infinity, minHeight: 217)
-                            BentoQuickFindCard(state: state)
-                                .frame(maxWidth: .infinity, minHeight: 217)
+                            PulseSafeCleanCard(state: state)
+                                .frame(maxWidth: .infinity, minHeight: 207)
+                            PulseQuickFindCard(state: state)
+                                .frame(maxWidth: .infinity, minHeight: 207)
                         }
                         HStack(spacing: 16) {
-                            BentoDuplicatesCard(state: state)
-                                .frame(maxWidth: .infinity, minHeight: 217)
-                            BentoGrowthAppsCard(state: state)
-                                .frame(maxWidth: .infinity, minHeight: 217)
+                            PulseDuplicatesCard(state: state)
+                                .frame(maxWidth: .infinity, minHeight: 207)
+                            PulseGrowthAppsCard(state: state)
+                                .frame(maxWidth: .infinity, minHeight: 207)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -39,6 +40,9 @@ struct BentoOverviewView: View {
             .padding(20)
         }
         .task {
+            if state.connectedDrives.isEmpty {
+                await state.loadConnectedDrives()
+            }
             if state.diffReport == nil {
                 await state.loadDiff()
             }
@@ -46,7 +50,274 @@ struct BentoOverviewView: View {
     }
 }
 
-private struct BentoStorageMapCard: View {
+// MARK: - Connected Drives & Health Deck
+
+private struct ConnectedDrivesDeck: View {
+    @Bindable var state: AppState
+
+    private var selectedDrive: ConnectedDriveInfo? {
+        guard !state.connectedDrives.isEmpty else { return nil }
+        return state.connectedDrives.first(where: { $0.mountPoint == state.selectedDriveMount }) ?? state.connectedDrives.first
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                HStack(spacing: 8) {
+                    Image(systemName: "externaldrive.connected.to.line.below.fill")
+                        .foregroundStyle(state.theme.accentColor)
+                    Text("Connected Drives & Health")
+                        .font(.headline)
+                    if !state.connectedDrives.isEmpty {
+                        Text("\(state.connectedDrives.count)")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(state.theme.accentColor.opacity(0.16), in: Capsule())
+                            .foregroundStyle(state.theme.accentColor)
+                    }
+                }
+
+                Spacer()
+
+                Button {
+                    Task { await state.loadConnectedDrives() }
+                } label: {
+                    if state.isLoadingDrives {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Refresh Drives", systemImage: "arrow.clockwise")
+                            .font(.caption.weight(.medium))
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(state.isLoadingDrives)
+            }
+
+            if state.isLoadingDrives && state.connectedDrives.isEmpty {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text("Inspecting mounted volumes, NVMe SMART telemetry & FileVault status…")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(state.theme.surfaceTint, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            } else if !state.connectedDrives.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(state.connectedDrives) { drive in
+                            let isSelected = selectedDrive?.mountPoint == drive.mountPoint
+                            DriveTelemetryCard(drive: drive, isSelected: isSelected, theme: state.theme) {
+                                Haptics.tap()
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                                    state.selectedDriveMount = drive.mountPoint
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if let drive = selectedDrive {
+                    DriveDiagnosticsDrawer(drive: drive, state: state)
+                }
+            }
+        }
+    }
+}
+
+private struct DriveTelemetryCard: View {
+    let drive: ConnectedDriveInfo
+    let isSelected: Bool
+    let theme: AppTheme
+    let onSelect: () -> Void
+
+    private var healthColor: Color {
+        switch drive.healthStatus {
+        case .healthy: return theme.reclaimColor
+        case .warning: return theme.growthColor
+        case .critical: return .red
+        }
+    }
+
+    var body: some View {
+        let total = Double(max(Int64(1), drive.totalBytes))
+        let usedPct = Int((Double(drive.usedBytes) / total) * 100)
+
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: drive.isInternal ? "internaldrive.fill" : "externaldrive.fill")
+                        .font(.title3)
+                        .foregroundStyle(isSelected ? theme.accentColor : .secondary)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(drive.volumeName)
+                            .font(.callout.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text("\(drive.deviceModel) · \(drive.protocolName)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Text("\(drive.healthStatus.label) · \(drive.healthScore)/100")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(healthColor.opacity(0.18), in: Capsule())
+                        .foregroundStyle(healthColor)
+                }
+
+                // Segmented capacity bar: Used / Purgeable / Free
+                GeometryReader { geo in
+                    let usedRatio = CGFloat(Double(max(0, drive.usedBytes - drive.purgeableBytes)) / total)
+                    let purgeRatio = CGFloat(Double(drive.purgeableBytes) / total)
+                    HStack(spacing: 2) {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(theme.accentColor)
+                            .frame(width: max(4, geo.size.width * usedRatio))
+                        if drive.purgeableBytes > 0 {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(theme.growthColor.opacity(0.85))
+                                .frame(width: max(3, geo.size.width * purgeRatio))
+                        }
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(Color.primary.opacity(0.10))
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: 8)
+
+                HStack {
+                    Text("\(AppState.formatBytes(drive.availableBytes)) free of \(AppState.formatBytes(drive.totalBytes))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Text("\(usedPct)% used")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 6) {
+                    TelemetryTag(label: drive.filesystem)
+                    TelemetryTag(label: "SMART: \(drive.smartStatus)")
+                    if drive.trimSupported == true {
+                        TelemetryTag(label: "TRIM: On")
+                    }
+                    if drive.isFileVaultEnabled {
+                        TelemetryTag(label: "FileVault")
+                    }
+                }
+            }
+            .padding(16)
+            .frame(width: 350, alignment: .leading)
+            .background(
+                isSelected ? theme.accentColor.opacity(0.11) : theme.surfaceTint,
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(isSelected ? theme.accentColor : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.5 : 0.75)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct TelemetryTag: View {
+    let label: String
+
+    var body: some View {
+        Text(label)
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Color.primary.opacity(0.07), in: Capsule())
+            .foregroundStyle(.secondary)
+    }
+}
+
+private struct DriveDiagnosticsDrawer: View {
+    let drive: ConnectedDriveInfo
+    @Bindable var state: AppState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(drive.volumeName) Hardware & Health Diagnostics")
+                        .font(.callout.weight(.semibold))
+                    HStack(spacing: 12) {
+                        Text("Mount: \(drive.mountPoint)")
+                        Text("Node: \(drive.deviceNode)")
+                        Text("Block: \(drive.blockSize) B")
+                        if let fw = drive.firmwareRevision, !fw.isEmpty {
+                            Text("Firmware: \(fw)")
+                        }
+                        if drive.purgeableBytes > 0 {
+                            Text("Purgeable: \(AppState.formatBytes(drive.purgeableBytes))")
+                        }
+                    }
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    Button {
+                        state.scanDrive(drive)
+                    } label: {
+                        Label("Scan Drive", systemImage: "scope")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+
+                    Button("Reveal") {
+                        state.revealInFinder(drive.mountPoint)
+                    }
+                    .controlSize(.small)
+
+                    if drive.isEjectable && drive.mountPoint != "/" {
+                        Button("Eject") {
+                            state.ejectDrive(drive)
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+
+            if !drive.healthNotes.isEmpty {
+                Divider()
+                HStack(spacing: 14) {
+                    ForEach(drive.healthNotes.prefix(3), id: \.self) { note in
+                        HStack(spacing: 5) {
+                            Image(systemName: "checkmark.shield.fill")
+                                .font(.caption2)
+                                .foregroundStyle(state.theme.reclaimColor)
+                            Text(note)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+// MARK: - Pulse Telemetry Grid
+
+private struct PulseStorageMapCard: View {
     @Bindable var state: AppState
     @State private var hoveredNode: FileNode?
 
@@ -90,7 +361,7 @@ private struct BentoStorageMapCard: View {
             }
 
             if let root, !root.children.isEmpty {
-                BentoMiniSunburst(
+                PulseMiniSunburst(
                     root: root,
                     sizeMode: state.sizeMode,
                     palette: state.theme.chartPalette,
@@ -103,7 +374,7 @@ private struct BentoStorageMapCard: View {
                     }
                     state.activeSection = .spaceMap
                 }
-                .frame(maxWidth: .infinity, minHeight: 250, maxHeight: 290)
+                .frame(maxWidth: .infinity, minHeight: 240, maxHeight: 280)
             } else {
                 VStack(spacing: 10) {
                     ProgressView()
@@ -143,7 +414,7 @@ private struct BentoStorageMapCard: View {
     }
 }
 
-private struct BentoMiniSunburst: View {
+private struct PulseMiniSunburst: View {
     let root: FileNode
     let sizeMode: SizeMode
     let palette: [Color]
@@ -236,7 +507,7 @@ private struct BentoMiniSunburst: View {
     }
 }
 
-private struct BentoSafeCleanCard: View {
+private struct PulseSafeCleanCard: View {
     @Bindable var state: AppState
 
     var body: some View {
@@ -290,7 +561,7 @@ private struct BentoSafeCleanCard: View {
     }
 }
 
-private struct BentoQuickFindCard: View {
+private struct PulseQuickFindCard: View {
     @Bindable var state: AppState
 
     var body: some View {
@@ -359,7 +630,7 @@ private struct BentoQuickFindCard: View {
     }
 }
 
-private struct BentoDuplicatesCard: View {
+private struct PulseDuplicatesCard: View {
     @Bindable var state: AppState
 
     var body: some View {
@@ -413,7 +684,7 @@ private struct BentoDuplicatesCard: View {
     }
 }
 
-private struct BentoGrowthAppsCard: View {
+private struct PulseGrowthAppsCard: View {
     @Bindable var state: AppState
 
     var body: some View {

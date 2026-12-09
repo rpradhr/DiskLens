@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>DiskLens for macOS. See where every gigabyte goes.</title>
-  <meta name="description" content="Native Apple Silicon storage intelligence for macOS. Material 3 Expressive Bento home, APFS space maps, duplicate finder, and offline PDF/OCR file search.">
+  <meta name="description" content="Native Apple Silicon storage intelligence for macOS. Drive health telemetry, APFS space maps, duplicate finder, and offline PDF/OCR file search.">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,10 +42,10 @@
         <h1 id="hero-title">See where every gigabyte goes.</h1>
         <p class="hero-subtitle">A native Apple Silicon storage map, duplicate finder, and offline file search built for macOS.</p>
         <div class="hero-cta-wrap">
-          <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.4.0/DiskLens-1.4.0.dmg" download="DiskLens-1.4.0.dmg">
+          <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.5.0/DiskLens-1.5.0.dmg" download="DiskLens-1.5.0.dmg">
             Download for macOS
           </a>
-          <p class="cta-meta">macOS 14 Sonoma or later · Apple Silicon · v1.4.0 (1.9 MB) · Free and open source</p>
+          <p class="cta-meta">macOS 14 Sonoma or later · Apple Silicon · v1.5.0 (2.0 MB) · Free and open source</p>
         </div>
       </div>
 
@@ -60,7 +60,7 @@
           </div>
 
           <div class="segmented" role="tablist" aria-label="Workbench view">
-            <button type="button" class="seg-option" role="tab" aria-selected="true" data-wb-tab="bento">Bento Home</button>
+            <button type="button" class="seg-option" role="tab" aria-selected="true" data-wb-tab="bento">Pulse</button>
             <button type="button" class="seg-option" role="tab" aria-selected="false" data-wb-tab="space-map">Space Map</button>
             <button type="button" class="seg-option" role="tab" aria-selected="false" data-wb-tab="quick-find">Quick Find</button>
             <button type="button" class="seg-option" role="tab" aria-selected="false" data-wb-tab="duplicates">Duplicates</button>
@@ -91,6 +91,9 @@
               <span class="bento-demo-query" id="bento-demo-query">Search files, OCR screenshots, PDFs, or ~concepts</span>
             </div>
           </div>
+
+          <div class="drives-strip" id="wb-drives-strip" role="radiogroup" aria-label="Connected drives and health"></div>
+          <div class="drive-detail-bar" id="wb-drive-detail"></div>
 
           <div class="bento-grid">
             <div class="bento-card bento-tall" data-bento-jump="space-map">
@@ -327,10 +330,10 @@
         <p>Download the signed universal disk image, drag DiskLens into Applications, and run your first scan in seconds.</p>
 
         <div class="download-actions">
-          <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.4.0/DiskLens-1.4.0.dmg" download="DiskLens-1.4.0.dmg">
-            Download DiskLens 1.4.0 for macOS
+          <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.5.0/DiskLens-1.5.0.dmg" download="DiskLens-1.5.0.dmg">
+            Download DiskLens 1.5.0 for macOS
           </a>
-          <p class="cta-meta">macOS 14.0+ · Apple Silicon · 1.9 MB · MIT License</p>
+          <p class="cta-meta">macOS 14.0+ · Apple Silicon · 2.0 MB · MIT License</p>
         </div>
 
         <details class="verify-details">
@@ -340,8 +343,8 @@
               <span>Verify SHA-256 checksum in Terminal</span>
               <button type="button" class="copy-btn" id="copy-sha-btn">Copy command</button>
             </div>
-            <pre class="verify-code"><code id="sha-command">shasum -a 256 DiskLens-1.4.0.dmg
-# Expected: 9bf7345746667b1a5e7e4c2713ca59d7b3885f9aa6d0a5093be0ea976cd48d36</code></pre>
+            <pre class="verify-code"><code id="sha-command">shasum -a 256 DiskLens-1.5.0.dmg
+# Expected: 89f3f3bf4ce245199321290650f3aa15be73247227696614d096a9bdb412f73e</code></pre>
             <p class="verify-note">First launch note: DiskLens is ad-hoc signed for open-source distribution. If macOS asks on first open, right-click DiskLens.app in Applications and choose Open once, or build locally from source with <code>bash scripts/build-dmg.sh</code>.</p>
           </div>
         </details>
@@ -354,7 +357,7 @@
       <span>DiskLens · Native macOS storage intelligence</span>
       <div class="footer-links">
         <a href="https://github.com/rpradhr/DiskLens" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/rpradhr/DiskLens/releases/tag/v1.4.0" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/rpradhr/DiskLens/releases/tag/v1.5.0" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/rpradhr/DiskLens/blob/main/docs/NATIVE_APP_GUIDE.md" target="_blank" rel="noopener noreferrer">App guide</a>
         <a href="https://github.com/rpradhr/DiskLens/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
       </div>

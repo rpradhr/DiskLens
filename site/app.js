@@ -403,12 +403,76 @@
     });
   });
 
+  // Connected Drives & Hardware Health sample data (synthetic, zero serials)
+  const drives = [
+    {
+      name: 'Macintosh HD',
+      meta: 'APPLE SSD AP1024Z · Apple Fabric · APFS',
+      health: 'Healthy · 96/100',
+      usedPct: 58,
+      purgePct: 6,
+      freeText: '312.4 GB free of 1 TB',
+      detail: 'Node: /dev/disk3s1s1 · Block: 4096 B · SMART: Verified · TRIM: On · FileVault: On · Healthy 31% headroom'
+    },
+    {
+      name: 'Studio NVMe 2TB',
+      meta: 'Thunderbolt 4 SSD · APFS (Case-sensitive)',
+      health: 'Healthy · 99/100',
+      usedPct: 34,
+      purgePct: 2,
+      freeText: '1.28 TB free of 2 TB',
+      detail: 'Node: /dev/disk5s1 · Block: 4096 B · SMART: Verified · TRIM: On · External Thunderbolt · 64% headroom'
+    }
+  ];
+
+  const drivesStrip = document.getElementById('wb-drives-strip');
+  const driveDetail = document.getElementById('wb-drive-detail');
+  let selectedDriveIdx = 0;
+
+  function renderDrives() {
+    if (!drivesStrip || !driveDetail) return;
+    drivesStrip.innerHTML = '';
+    drives.forEach((d, idx) => {
+      const isSel = idx === selectedDriveIdx;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'drive-card';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(isSel));
+      btn.innerHTML = `
+        <div class="drive-card-top">
+          <div class="drive-card-title">
+            <strong>${d.name}</strong>
+            <span>${d.meta}</span>
+          </div>
+          <span class="drive-health-pill">${d.health}</span>
+        </div>
+        <div class="drive-meter" aria-hidden="true">
+          <span class="drive-meter-used" style="width:${d.usedPct}%"></span>
+          <span class="drive-meter-purge" style="width:${d.purgePct}%"></span>
+        </div>
+        <div class="drive-card-top">
+          <span>${d.freeText}</span>
+          <span>${d.usedPct + d.purgePct}% allocated</span>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        pauseTour();
+        selectedDriveIdx = idx;
+        renderDrives();
+      });
+      drivesStrip.appendChild(btn);
+    });
+    const active = drives[selectedDriveIdx];
+    driveDetail.innerHTML = `<strong>${active.name} diagnostics</strong><span>${active.detail}</span>`;
+  }
+
   // Copy SHA-256 command
   const copyBtn = document.getElementById('copy-sha-btn');
   if (copyBtn) {
     copyBtn.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText('shasum -a 256 DiskLens-1.4.0.dmg');
+        await navigator.clipboard.writeText('shasum -a 256 DiskLens-1.5.0.dmg');
         copyBtn.textContent = 'Copied';
         setTimeout(() => {
           copyBtn.textContent = 'Copy command';
@@ -419,6 +483,7 @@
     });
   }
 
+  renderDrives();
   renderBentoMiniSunburst();
   renderSpaceMap();
   renderQuickFind('all');

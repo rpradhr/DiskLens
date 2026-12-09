@@ -653,6 +653,91 @@ public struct QuickFindReport: Codable, Sendable {
     }
 }
 
+public enum DriveHealthStatus: String, Codable, Sendable {
+    case healthy
+    case warning
+    case critical
+
+    public var label: String {
+        switch self {
+        case .healthy: return "Healthy"
+        case .warning: return "Attention"
+        case .critical: return "Critical"
+        }
+    }
+}
+
+public struct ConnectedDriveInfo: Codable, Sendable, Identifiable {
+    public var id: String { mountPoint }
+    public let volumeName: String
+    public let mountPoint: String
+    public let deviceNode: String
+    public let filesystem: String
+    public let protocolName: String
+    public let deviceModel: String
+    public let firmwareRevision: String?
+    public let blockSize: Int
+    public let isInternal: Bool
+    public let isSolidState: Bool
+    public let isEjectable: Bool
+    public let isFileVaultEnabled: Bool
+    public let trimSupported: Bool?
+    public let smartStatus: String
+    public let totalBytes: Int64
+    public let usedBytes: Int64
+    public let availableBytes: Int64
+    public let purgeableBytes: Int64
+    public let healthStatus: DriveHealthStatus
+    public let healthScore: Int
+    public let healthNotes: [String]
+
+    public init(
+        volumeName: String,
+        mountPoint: String,
+        deviceNode: String,
+        filesystem: String,
+        protocolName: String,
+        deviceModel: String,
+        firmwareRevision: String?,
+        blockSize: Int,
+        isInternal: Bool,
+        isSolidState: Bool,
+        isEjectable: Bool,
+        isFileVaultEnabled: Bool,
+        trimSupported: Bool?,
+        smartStatus: String,
+        totalBytes: Int64,
+        usedBytes: Int64,
+        availableBytes: Int64,
+        purgeableBytes: Int64,
+        healthStatus: DriveHealthStatus,
+        healthScore: Int,
+        healthNotes: [String]
+    ) {
+        self.volumeName = volumeName
+        self.mountPoint = mountPoint
+        self.deviceNode = deviceNode
+        self.filesystem = filesystem
+        self.protocolName = protocolName
+        self.deviceModel = deviceModel
+        self.firmwareRevision = firmwareRevision
+        self.blockSize = blockSize
+        self.isInternal = isInternal
+        self.isSolidState = isSolidState
+        self.isEjectable = isEjectable
+        self.isFileVaultEnabled = isFileVaultEnabled
+        self.trimSupported = trimSupported
+        self.smartStatus = smartStatus
+        self.totalBytes = totalBytes
+        self.usedBytes = usedBytes
+        self.availableBytes = availableBytes
+        self.purgeableBytes = purgeableBytes
+        self.healthStatus = healthStatus
+        self.healthScore = healthScore
+        self.healthNotes = healthNotes
+    }
+}
+
 public struct SemanticIndexStats: Codable, Sendable {
     public let dbPath: String
     public let indexedFileCount: Int

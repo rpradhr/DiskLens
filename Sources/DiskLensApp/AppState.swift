@@ -5,7 +5,7 @@ import Observation
 import DiskLensCore
 
 enum SidebarSection: String, CaseIterable, Identifiable {
-    case overview = "Home"
+    case overview = "Pulse"
     case spaceMap = "Space Map"
     case quickFind = "Quick Find"
     case duplicates = "Duplicates"
@@ -17,7 +17,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
 
     var shortLabel: String {
         switch self {
-        case .overview: return "Home"
+        case .overview: return "Pulse"
         case .spaceMap: return "Map"
         case .quickFind: return "Find"
         case .duplicates: return "Dupes"
@@ -29,7 +29,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .overview: return "square.grid.2x2.fill"
+        case .overview: return "waveform.path.ecg"
         case .spaceMap: return "chart.pie.fill"
         case .quickFind: return "magnifyingglass"
         case .duplicates: return "doc.on.doc.fill"
@@ -131,6 +131,10 @@ final class AppState {
     var semanticProgress: SemanticIndexProgress?
     var isIndexingSemantic: Bool = false
 
+    var connectedDrives: [ConnectedDriveInfo] = []
+    var selectedDriveMount: String?
+    var isLoadingDrives: Bool = false
+
     var diffWindow: String = "7d"
     var diffReport: GrowthDiffReport?
     var appsReport: AppsAndOrphansReport?
@@ -157,6 +161,7 @@ final class AppState {
     private let quickFindEngine: QuickFindEngine
     private let hiddenInspector: HiddenSpaceInspector
     private let uninstaller: AppUninstaller
+    private let driveInspector = DriveHealthInspector()
 
     init() {
         let reg = (try? RuleRegistry.load()) ?? RuleRegistry(rules: RuleRegistry.embeddedDefaultRules)
@@ -489,6 +494,38 @@ final class AppState {
         scanPath = folderPath
         activeSection = .spaceMap
         Task { await runScan() }
+    }
+
+    func loadConnectedDrives() async {
+        isLoadingDrives = true
+        let inspector = self.driveInspector
+        let drives = await Task.detached(priority: .utility) {
+            inspector.inspectConnectedDrives()
+        }.value
+        connectedDrives = drives
+        if selectedDriveMount == nil || !drives.contains(where: { $0.mountPoint == selectedDriveMount }) {
+            selectedDriveMount = drives.first?.mountPoint
+        }
+        isLoadingDrives = false
+    }
+
+    func scanDrive(_ drive: ConnectedDriveInfo) {
+        Haptics.tap()
+        scanPath = drive.mountPoint == "/" ? FileManager.default.homeDirectoryForCurrentUser.path : drive.mountPoint
+        activeSection = .spaceMap
+        Task { await runScan() }
+    }
+
+    func ejectDrive(_ drive: ConnectedDriveInfo) {
+        guard drive.isEjectable && drive.mountPoint != "/" else { return }
+        let ok = DriveHealthInspector.ejectVolume(mountPoint: drive.mountPoint)
+        if ok {
+            Haptics.success()
+            statusMessage = "Ejected \(drive.volumeName) safely."
+            Task { await loadConnectedDrives() }
+        } else {
+            errorMessage = "Could not eject \(drive.volumeName). Make sure no files are in use."
+        }
     }
 
     func focusSearch() {

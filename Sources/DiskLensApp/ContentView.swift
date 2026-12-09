@@ -59,7 +59,7 @@ struct ContentView: View {
                 Group {
                     switch state.activeSection {
                     case .overview:
-                        BentoOverviewView(state: state)
+                        PulseView(state: state)
                     case .spaceMap:
                         SpaceMapView(state: state)
                     case .quickFind:
@@ -89,6 +89,9 @@ struct ContentView: View {
             CollectorSheetView(state: state)
         }
         .task {
+            if state.connectedDrives.isEmpty {
+                await state.loadConnectedDrives()
+            }
             if state.scanResult == nil {
                 await state.runScan()
             }

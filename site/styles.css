@@ -379,6 +379,95 @@ code {
   background-color: color-mix(in srgb, var(--wb-accent) 18%, transparent);
 }
 
+/* Connected Drives & Health Strip in Pulse */
+.drives-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.drive-card {
+  text-align: left;
+  font-family: inherit;
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 13px 16px;
+  background-color: rgba(248, 250, 252, 0.03);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.drive-card[aria-checked="true"] {
+  border-color: var(--wb-accent);
+  background-color: color-mix(in srgb, var(--wb-accent) 11%, #151b28);
+}
+
+.drive-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.drive-card-title {
+  display: flex;
+  flex-direction: column;
+}
+
+.drive-card-title strong {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.drive-card-title span {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.drive-health-pill {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--wb-reclaim);
+}
+
+.drive-meter {
+  height: 7px;
+  border-radius: 999px;
+  background-color: rgba(248, 250, 252, 0.08);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+
+.drive-meter-used {
+  background-color: var(--wb-accent);
+  height: 100%;
+}
+
+.drive-meter-purge {
+  background-color: var(--wb-waste);
+  height: 100%;
+}
+
+.drive-detail-bar {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background-color: rgba(248, 250, 252, 0.04);
+  border: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 /* Bento Home Tab */
 .bento-search-row {
   max-width: 620px;
@@ -1122,7 +1211,8 @@ p:last-child {
 @media (max-width: 900px) {
   .wb-split,
   .split-feature,
-  .bento-grid {
+  .bento-grid,
+  .drives-strip {
     grid-template-columns: 1fr;
   }
 
