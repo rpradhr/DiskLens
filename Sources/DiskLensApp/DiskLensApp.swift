@@ -42,6 +42,11 @@ struct DiskLensApp: App {
                 }
                 .keyboardShortcut("d", modifiers: .command)
 
+                Button("Floating Quick Find") {
+                    QuickFindPanelController.shared.toggle(state: appState)
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+
                 Divider()
 
                 Button("Open Collector Basket") {

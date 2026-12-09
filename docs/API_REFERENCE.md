@@ -37,6 +37,17 @@ Runs `APFSScanner.scan`, optionally records a snapshot in `HistoryStore`, caches
 ### `GET /api/scan/latest`
 Returns the cached `ScanResult`, or triggers an initial scan of `defaultRoot` if none is cached.
 
+### `POST /api/find`
+Runs `QuickFindEngine.search` across Spotlight (`MDQuery`) with fast APFS fallback and returns `QuickFindReport`.
+
+```json
+{
+  "query": "kind:pdf invoice >1MB",
+  "scopePath": "/Users/alex/Downloads",
+  "limit": 50
+}
+```
+
 ### `POST /api/duplicates`
 Runs `DuplicateFinder.findDuplicates` and returns `DuplicateScanReport`.
 

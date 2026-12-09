@@ -6,6 +6,7 @@ import DiskLensCore
 
 enum SidebarSection: String, CaseIterable, Identifiable {
     case spaceMap = "Space Map"
+    case quickFind = "Quick Find"
     case duplicates = "Duplicates"
     case categories = "Smart Categories"
     case growthDiff = "Growth Diff"
@@ -16,6 +17,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .spaceMap: return "chart.pie.fill"
+        case .quickFind: return "magnifyingglass"
         case .duplicates: return "doc.on.doc.fill"
         case .categories: return "sparkles"
         case .growthDiff: return "chart.line.uptrend.xyaxis"
@@ -60,6 +62,12 @@ final class AppState {
     var duplicateReport: DuplicateScanReport?
     var dupeMinSizeBytes: Int64 = 1_048_576
 
+    var quickFindQuery: String = ""
+    var quickFindScopeToFolder: Bool = false
+    var quickFindReport: QuickFindReport?
+    var selectedQuickFindPath: String?
+    var isSearchingQuickFind: Bool = false
+
     var diffWindow: String = "7d"
     var diffReport: GrowthDiffReport?
     var appsReport: AppsAndOrphansReport?
@@ -82,6 +90,7 @@ final class AppState {
     private let historyStore: HistoryStore
     private let collector: CollectorEngine
     private let duplicateFinder: DuplicateFinder
+    private let quickFindEngine: QuickFindEngine
     private let hiddenInspector: HiddenSpaceInspector
     private let uninstaller: AppUninstaller
 
@@ -93,6 +102,7 @@ final class AppState {
         self.historyStore = HistoryStore()
         self.collector = CollectorEngine(safetyGuard: SafetyGuard(ruleRegistry: reg), snapshotInspector: hiddenInspector)
         self.duplicateFinder = DuplicateFinder()
+        self.quickFindEngine = QuickFindEngine()
         self.uninstaller = AppUninstaller()
         self.volumeInfo = hiddenInspector.inspect(volumePath: "/")
     }
@@ -252,6 +262,46 @@ final class AppState {
 
     func quickLook(_ path: String) {
         _ = SystemActions.quickLook(path: path)
+    }
+
+    func runQuickFind() async {
+        let trimmed = quickFindQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            quickFindReport = nil
+            selectedQuickFindPath = nil
+            return
+        }
+        isSearchingQuickFind = true
+        let scope = quickFindScopeToFolder ? scanPath : nil
+        let report = await Task.detached(priority: .userInitiated) { [quickFindEngine] in
+            await quickFindEngine.search(query: trimmed, options: QuickFindEngine.Options(scopePath: scope, limit: 60))
+        }.value
+        quickFindReport = report
+        selectedQuickFindPath = report.results.first?.path
+        isSearchingQuickFind = false
+    }
+
+    func openFile(_ path: String) {
+        _ = SystemActions.openFile(path: path)
+    }
+
+    func copyPath(_ path: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
+        statusMessage = "Copied path to clipboard."
+    }
+
+    func sendToOpenDialog(_ path: String) {
+        let ok = SystemActions.sendToOpenDialog(path: path)
+        if !ok {
+            errorMessage = "Send to Open Dialog requires Accessibility permission in System Settings > Privacy & Security."
+        }
+    }
+
+    func inspectFolderInSpaceMap(_ folderPath: String) {
+        scanPath = folderPath
+        activeSection = .spaceMap
+        Task { await runScan() }
     }
 
     static func formatBytes(_ bytes: Int64) -> String {

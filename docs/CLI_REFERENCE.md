@@ -34,6 +34,26 @@ disklens scan [path] [--depth N] [--no-record] [--json] [--db-path P] [--rules P
 
 ---
 
+## `find`
+
+Instant file search across Spotlight (`MDQuery`) with fast APFS fallback, inline filters (`kind:`, `ext:`, `>10MB`), and deterministic ranking.
+
+```bash
+disklens find <query...> [--scope P] [--limit N] [--json]
+```
+
+- `query`: Search terms and optional inline filters (`kind:pdf|image|video|audio|doc|code|archive|app`, `ext:swift`, `>10MB`).
+- `--scope P`: Limit search to a directory subtree.
+- `--limit N`: Maximum results returned (default: `40`).
+
+**Example:**
+```bash
+./.build/release/disklens find "kind:pdf invoice >1MB"
+./.build/release/disklens find "Package.swift" --scope ~/Projects --json
+```
+
+---
+
 ## `dupes` (alias: `duplicates`)
 
 Find true duplicate files using the 3-stage `SHA256` pipeline and APFS CoW clone detection.

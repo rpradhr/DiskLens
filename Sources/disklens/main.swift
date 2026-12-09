@@ -148,6 +148,26 @@ struct DiskLensCLI {
                     printDupesHuman(report)
                 }
 
+            case "find":
+                let queryTokens = positionalArgs(in: rest)
+                let query = queryTokens.joined(separator: " ")
+                guard !query.isEmpty else {
+                    fputs("Usage: disklens find <query> [--scope P] [--limit N] [--json]\n", stderr)
+                    exit(1)
+                }
+                let scope = valueForFlag("--scope", in: rest)
+                let limit = valueForFlag("--limit", in: rest).flatMap(Int.init) ?? 40
+                let engine = QuickFindEngine()
+                let report = await engine.search(
+                    query: query,
+                    options: QuickFindEngine.Options(scopePath: scope, limit: limit)
+                )
+                if jsonOutput {
+                    try printJSON(report)
+                } else {
+                    printFindHuman(report)
+                }
+
             case "rules":
                 if jsonOutput {
                     try printJSON(registry.rules)
@@ -206,8 +226,13 @@ struct DiskLensCLI {
     }
 
     private static func positionalArg(in args: [String]) -> String? {
-        let flagsWithValues: Set<String> = ["--depth", "--db-path", "--rules", "--window", "--category", "--purge", "--apps-dir", "--library-dir", "--host", "--port", "--root", "--static", "--min-size", "--max-groups"]
+        positionalArgs(in: args).first
+    }
+
+    private static func positionalArgs(in args: [String]) -> [String] {
+        let flagsWithValues: Set<String> = ["--depth", "--db-path", "--rules", "--window", "--category", "--purge", "--apps-dir", "--library-dir", "--host", "--port", "--root", "--static", "--min-size", "--max-groups", "--scope", "--limit"]
         var skipNext = false
+        var collected: [String] = []
         for arg in args {
             if skipNext {
                 skipNext = false
@@ -218,9 +243,9 @@ struct DiskLensCLI {
                 continue
             }
             if arg.hasPrefix("-") { continue }
-            return arg
+            collected.append(arg)
         }
-        return nil
+        return collected
     }
 
     private static func printJSON<T: Encodable>(_ value: T) throws {
@@ -280,12 +305,21 @@ struct DiskLensCLI {
         }
     }
 
+    private static func printFindHuman(_ report: QuickFindReport) {
+        print("DiskLens Quick Find: \"\(report.query)\" (\(report.totalCount) match(es), \(report.durationMs)ms)")
+        for item in report.results {
+            let size = item.isDirectory ? "Folder" : formatBytes(item.physicalBytes)
+            print("  [\(item.matchReason)] \(item.name) (\(size)) — \(item.path)")
+        }
+    }
+
     private static func printUsage() {
         print("""
         DiskLens — Explainable macOS Storage Intelligence
 
         Usage:
           disklens scan [path] [--json] [--depth N] [--no-record] [--db-path P] [--rules P]
+          disklens find <query> [--scope P] [--limit N] [--json]
           disklens dupes [path] [--min-size B] [--max-groups N] [--include-bundles] [--json]
           disklens diff [path] [--window 24h|7d|30d|90d] [--json] [--db-path P]
           disklens clean [path] [--dry-run | --apply] [--skip-trash --confirm-permanent] [--category C] [--json]

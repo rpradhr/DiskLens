@@ -31,6 +31,7 @@ cp -R dist/DiskLens.app /Applications/
 |---|---|
 | `⌘O` | Open folder picker (`NSOpenPanel`) |
 | `⌘R` | Rescan current folder |
+| `⌘⇧F` | Toggle floating **Quick Find** launcher (`NSPanel`) |
 | `⌘D` | Switch to **Duplicates** and run duplicate scan |
 | `⌘K` | Open **Collector Basket** sheet |
 

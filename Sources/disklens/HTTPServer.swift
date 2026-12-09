@@ -20,6 +20,7 @@ public final class LocalHTTPServer: @unchecked Sendable {
     private let hiddenInspector: HiddenSpaceInspector
     private let uninstaller: AppUninstaller
     private let duplicateFinder: DuplicateFinder
+    private let quickFindEngine = QuickFindEngine()
 
     private let scanCache = ScanCache()
 
@@ -215,6 +216,19 @@ public final class LocalHTTPServer: @unchecked Sendable {
                     skipAppBundles: req.skipAppBundles ?? true
                 )
                 let report = try await duplicateFinder.findDuplicates(rootPath: targetPath, options: opts)
+                writeJSON(fd: fd, status: "200 OK", data: try encoder.encode(report))
+
+            case ("POST", "/api/find"):
+                struct FindReq: Codable {
+                    let query: String
+                    let scopePath: String?
+                    let limit: Int?
+                }
+                let req = try JSONDecoder().decode(FindReq.self, from: body)
+                let report = await quickFindEngine.search(
+                    query: req.query,
+                    options: QuickFindEngine.Options(scopePath: req.scopePath, limit: req.limit ?? 50)
+                )
                 writeJSON(fd: fd, status: "200 OK", data: try encoder.encode(report))
 
             case ("POST", "/api/collector/dry-run"):

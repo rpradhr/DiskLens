@@ -106,6 +106,8 @@ struct ContentView: View {
                     switch state.activeSection {
                     case .spaceMap:
                         SpaceMapView(state: state)
+                    case .quickFind:
+                        QuickFindView(state: state)
                     case .duplicates:
                         DuplicatesView(state: state)
                     case .categories:
@@ -148,6 +150,13 @@ struct ContentView: View {
                 }
 
                 ToolbarItemGroup(placement: .primaryAction) {
+                    Button {
+                        QuickFindPanelController.shared.toggle(state: state)
+                    } label: {
+                        Label("Quick Find", systemImage: "magnifyingglass")
+                    }
+                    .help("Floating Quick Find (⌘⇧F)")
+
                     Picker("Accounting", selection: $state.sizeMode) {
                         ForEach(SizeMode.allCases) { mode in
                             Text(mode.rawValue).tag(mode)

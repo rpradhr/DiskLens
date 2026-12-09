@@ -583,3 +583,69 @@ public struct DuplicateScanReport: Codable, Sendable {
         self.groups = groups
     }
 }
+
+public struct QuickFindResultItem: Codable, Sendable, Identifiable {
+    public var id: String { path }
+    public let path: String
+    public let name: String
+    public let directory: String
+    public let contentType: String?
+    public let logicalBytes: Int64
+    public let physicalBytes: Int64
+    public let lastModifiedAt: TimeInterval?
+    public let lastUsedAt: TimeInterval?
+    public let isDirectory: Bool
+    public let isApplication: Bool
+    public let matchScore: Double
+    public let matchReason: String
+
+    public init(
+        path: String,
+        name: String,
+        directory: String,
+        contentType: String?,
+        logicalBytes: Int64,
+        physicalBytes: Int64,
+        lastModifiedAt: TimeInterval?,
+        lastUsedAt: TimeInterval?,
+        isDirectory: Bool,
+        isApplication: Bool,
+        matchScore: Double,
+        matchReason: String
+    ) {
+        self.path = path
+        self.name = name
+        self.directory = directory
+        self.contentType = contentType
+        self.logicalBytes = logicalBytes
+        self.physicalBytes = physicalBytes
+        self.lastModifiedAt = lastModifiedAt
+        self.lastUsedAt = lastUsedAt
+        self.isDirectory = isDirectory
+        self.isApplication = isApplication
+        self.matchScore = matchScore
+        self.matchReason = matchReason
+    }
+}
+
+public struct QuickFindReport: Codable, Sendable {
+    public let query: String
+    public let scopePath: String?
+    public let durationMs: Int
+    public let totalCount: Int
+    public let results: [QuickFindResultItem]
+
+    public init(
+        query: String,
+        scopePath: String?,
+        durationMs: Int,
+        totalCount: Int,
+        results: [QuickFindResultItem]
+    ) {
+        self.query = query
+        self.scopePath = scopePath
+        self.durationMs = durationMs
+        self.totalCount = totalCount
+        self.results = results
+    }
+}

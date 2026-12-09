@@ -74,6 +74,7 @@ open dist/DiskLens.app
 ```bash
 swift build -c release --product disklens
 ./.build/release/disklens scan ~ --depth 5
+./.build/release/disklens find "kind:pdf >1MB"
 ./.build/release/disklens dupes ~ --min-size 1048576
 ./.build/release/disklens diff ~ --window 7d
 ./.build/release/disklens clean ~ --dry-run
