@@ -8,6 +8,7 @@ struct QuickFindView: View {
     var onClosePanel: (() -> Void)? = nil
 
     @State private var activeFilterChip: String = ""
+    @State private var selectedSourceReason: String?
     @FocusState private var isSearchFocused: Bool
 
     private let filterChips: [(label: String, prefix: String)] = [
@@ -20,8 +21,14 @@ struct QuickFindView: View {
         ("Semantic", "mode:semantic")
     ]
 
+    private var filteredResults: [QuickFindResultItem] {
+        guard let results = state.quickFindReport?.results else { return [] }
+        guard let selectedSourceReason else { return results }
+        return results.filter { $0.matchReason == selectedSourceReason }
+    }
+
     private var selectedItem: QuickFindResultItem? {
-        guard let results = state.quickFindReport?.results else { return nil }
+        let results = filteredResults
         return results.first(where: { $0.path == state.selectedQuickFindPath }) ?? results.first
     }
 
@@ -100,8 +107,15 @@ struct QuickFindView: View {
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
+                    QuickFindSourceDistributionBar(
+                        results: report.results,
+                        selectedReason: $selectedSourceReason,
+                        colorForReason: badgeColor(for:)
+                    )
+                    Divider()
+
                     HSplitView {
-                        List(report.results, selection: $state.selectedQuickFindPath) { item in
+                        List(filteredResults, selection: $state.selectedQuickFindPath) { item in
                             HStack(alignment: .top, spacing: 10) {
                                 Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
                                     .resizable()
@@ -227,6 +241,9 @@ struct QuickFindView: View {
         .onChange(of: state.quickFindFocusNonce) { _, _ in
             isSearchFocused = true
         }
+        .onChange(of: state.quickFindQuery) { _, _ in
+            selectedSourceReason = nil
+        }
         .onKeyPress(.downArrow) {
             moveSelection(delta: 1)
             return .handled
@@ -256,7 +273,8 @@ struct QuickFindView: View {
     }
 
     private func moveSelection(delta: Int) {
-        guard let results = state.quickFindReport?.results, !results.isEmpty else { return }
+        let results = filteredResults
+        guard !results.isEmpty else { return }
         if let current = state.selectedQuickFindPath,
            let idx = results.firstIndex(where: { $0.path == current }) {
             let nextIdx = max(0, min(results.count - 1, idx + delta))
@@ -284,6 +302,62 @@ struct QuickFindView: View {
         case "Full Text": return .teal
         default: return state.theme.accentColor
         }
+    }
+}
+
+private struct QuickFindSourceDistributionBar: View {
+    let results: [QuickFindResultItem]
+    @Binding var selectedReason: String?
+    let colorForReason: (String) -> Color
+
+    var body: some View {
+        let grouped = Dictionary(grouping: results, by: \.matchReason)
+            .map { (reason: $0.key, count: $0.value.count) }
+            .sorted { $0.count > $1.count }
+        let total = max(1, results.count)
+
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { geo in
+                HStack(spacing: 2) {
+                    ForEach(grouped, id: \.reason) { item in
+                        let w = max(6, geo.size.width * CGFloat(Double(item.count) / Double(total)))
+                        let isSel = selectedReason == nil || selectedReason == item.reason
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(colorForReason(item.reason).opacity(isSel ? 0.9 : 0.25))
+                            .frame(width: w)
+                            .onTapGesture {
+                                selectedReason = selectedReason == item.reason ? nil : item.reason
+                            }
+                    }
+                }
+            }
+            .frame(height: 8)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(grouped, id: \.reason) { item in
+                        let isSel = selectedReason == item.reason
+                        let color = colorForReason(item.reason)
+                        Button {
+                            selectedReason = isSel ? nil : item.reason
+                        } label: {
+                            HStack(spacing: 4) {
+                                Circle().fill(color).frame(width: 7, height: 7)
+                                Text("\(item.reason) (\(item.count))")
+                                    .font(.caption2.weight(.medium))
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(isSel ? color.opacity(0.18) : Color.secondary.opacity(0.08), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(Color.secondary.opacity(0.04))
     }
 }
 

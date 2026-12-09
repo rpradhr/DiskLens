@@ -74,6 +74,9 @@ final class AppState {
     var isSearchingQuickFind: Bool = false
     var quickFindFocusNonce: Int = 0
 
+    var filterQuery: String = ""
+    var filterFocusNonce: Int = 0
+
     var semanticStats: SemanticIndexStats
     var semanticProgress: SemanticIndexProgress?
     var isIndexingSemantic: Bool = false
@@ -318,6 +321,55 @@ final class AppState {
         Task { await runScan() }
     }
 
+    func focusSearch() {
+        if activeSection == .quickFind {
+            quickFindFocusNonce += 1
+        } else {
+            filterFocusNonce += 1
+        }
+    }
+
+    func pivotToQuickFind(query: String? = nil) {
+        let q = (query ?? filterQuery).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !q.isEmpty {
+            quickFindQuery = q
+        }
+        activeSection = .quickFind
+        quickFindFocusNonce += 1
+        if !quickFindQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Task { await runQuickFind() }
+        }
+    }
+
+    static func searchNodes(in root: FileNode, query: String, limit: Int = 40) -> [FileNode] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return [] }
+        var matches: [FileNode] = []
+
+        func walk(_ node: FileNode) {
+            if matches.count >= limit * 3 { return }
+            if node.path != root.path {
+                if node.name.lowercased().contains(q)
+                    || node.path.lowercased().contains(q)
+                    || (node.ruleName?.lowercased().contains(q) ?? false) {
+                    matches.append(node)
+                }
+            }
+            for child in node.children {
+                walk(child)
+            }
+        }
+
+        walk(root)
+        matches.sort {
+            let aNameMatch = $0.name.lowercased().contains(q)
+            let bNameMatch = $1.name.lowercased().contains(q)
+            if aNameMatch != bNameMatch { return aNameMatch }
+            return $0.physicalBytes > $1.physicalBytes
+        }
+        return Array(matches.prefix(limit))
+    }
+
     func refreshSemanticStats() {
         semanticStats = semanticStore.stats()
     }
@@ -340,8 +392,8 @@ final class AppState {
         isIndexingSemantic = true
         semanticProgress = nil
         let store = self.semanticStore
-        let reportProgress: @Sendable (SemanticIndexProgress) -> Void = { prog in
-            Task { @MainActor [weak self] in
+        let reportProgress: @Sendable (SemanticIndexProgress) -> Void = { [weak self] prog in
+            Task { @MainActor in
                 self?.semanticProgress = prog
             }
         }
@@ -369,8 +421,8 @@ final class AppState {
         var totalIndexed = 0
         var totalOCR = 0
         let store = self.semanticStore
-        let reportProgress: @Sendable (SemanticIndexProgress) -> Void = { prog in
-            Task { @MainActor [weak self] in
+        let reportProgress: @Sendable (SemanticIndexProgress) -> Void = { [weak self] prog in
+            Task { @MainActor in
                 self?.semanticProgress = prog
             }
         }

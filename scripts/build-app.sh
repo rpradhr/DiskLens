@@ -65,8 +65,19 @@ for entry in sizes {
     let bgRect = rect.insetBy(dx: inset, dy: inset)
     let bgPath = NSBezierPath(roundedRect: bgRect, xRadius: s * 0.22, yRadius: s * 0.22)
 
-    NSColor(calibratedRed: 0.094, green: 0.094, blue: 0.106, alpha: 1.0).setFill()
-    bgPath.fill()
+    if let grad = NSGradient(
+        starting: NSColor(calibratedRed: 0.145, green: 0.149, blue: 0.173, alpha: 1.0),
+        ending: NSColor(calibratedRed: 0.075, green: 0.075, blue: 0.086, alpha: 1.0)
+    ) {
+        grad.draw(in: bgPath, angle: -90)
+    } else {
+        NSColor(calibratedRed: 0.094, green: 0.094, blue: 0.106, alpha: 1.0).setFill()
+        bgPath.fill()
+    }
+
+    NSColor(calibratedWhite: 1.0, alpha: 0.12).setStroke()
+    bgPath.lineWidth = max(1.0, s * 0.012)
+    bgPath.stroke()
 
     func drawPlatter(centerY: CGFloat, fillColor: NSColor, strokeColor: NSColor, lineWidth: CGFloat) {
         let w = s * 0.531
@@ -152,9 +163,9 @@ cat <<'PLIST' > "$CONTENTS/Info.plist"
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.2.0</string>
+  <string>1.2.1</string>
   <key>CFBundleVersion</key>
-  <string>3</string>
+  <string>4</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>

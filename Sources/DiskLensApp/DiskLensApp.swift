@@ -3,6 +3,10 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let iconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let icon = NSImage(contentsOf: iconURL) {
+            NSApp.applicationIconImage = icon
+        }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -49,6 +53,11 @@ struct DiskLensApp: App {
                 }
                 .keyboardShortcut("r", modifiers: .command)
 
+                Button("Find / Filter") {
+                    appState.focusSearch()
+                }
+                .keyboardShortcut("f", modifiers: .command)
+
                 Button("Find Duplicates") {
                     appState.activeSection = .duplicates
                     Task { await appState.runDuplicateScan() }
@@ -81,9 +90,12 @@ struct DiskLensApp: App {
             }
         }
 
-        MenuBarExtra("DiskLens", systemImage: "opticaldiscdrive.fill") {
+        MenuBarExtra {
             if let vol = appState.volumeInfo {
                 Text("Macintosh HD: \(AppState.formatBytes(vol.volumeAvailableBytes)) free")
+                if vol.purgeableBytes > 0 {
+                    Text("Purgeable: \(AppState.formatBytes(vol.purgeableBytes))")
+                }
             }
             Text("Semantic Index: \(appState.semanticStats.indexedFileCount) doc(s)")
 
@@ -98,6 +110,16 @@ struct DiskLensApp: App {
                 NSApp.activate(ignoringOtherApps: true)
             }
 
+            Menu("Jump to View") {
+                ForEach(SidebarSection.allCases) { section in
+                    Button(section.rawValue) {
+                        appState.activeSection = section
+                        openWindow(id: "main")
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+                }
+            }
+
             Button(appState.isIndexingSemantic ? "Indexing Documents & Desktop…" : "Index Docs & Desktop") {
                 Task { await appState.indexDefaultFolders() }
             }
@@ -109,6 +131,44 @@ struct DiskLensApp: App {
                 NSApp.terminate(nil)
             }
             .keyboardShortcut("q", modifiers: .command)
+        } label: {
+            HStack(spacing: 4) {
+                Image(nsImage: Self.strataMenuBarIcon())
+                if let vol = appState.volumeInfo {
+                    Text(AppState.formatBytes(vol.volumeAvailableBytes))
+                        .monospacedDigit()
+                }
+            }
         }
+    }
+
+    private static func strataMenuBarIcon() -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let image = NSImage(size: size, flipped: false) { _ in
+            NSColor.labelColor.setStroke()
+            NSColor.labelColor.setFill()
+
+            // Top platter (solid with spindle cutout feel)
+            let top = NSBezierPath(ovalIn: NSRect(x: 2.5, y: 10.5, width: 13, height: 5))
+            top.lineWidth = 1.4
+            top.stroke()
+
+            let spindle = NSBezierPath(ovalIn: NSRect(x: 7.0, y: 12.1, width: 4, height: 1.8))
+            spindle.fill()
+
+            // Middle platter
+            let mid = NSBezierPath(ovalIn: NSRect(x: 2.5, y: 6.5, width: 13, height: 5))
+            mid.lineWidth = 1.3
+            mid.stroke()
+
+            // Bottom platter
+            let bot = NSBezierPath(ovalIn: NSRect(x: 2.5, y: 2.5, width: 13, height: 5))
+            bot.lineWidth = 1.3
+            bot.stroke()
+
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 }

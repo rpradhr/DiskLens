@@ -3,6 +3,7 @@ import DiskLensCore
 
 struct ContentView: View {
     @Bindable var state: AppState
+    @FocusState private var isFilterFocused: Bool
 
     var body: some View {
         NavigationSplitView {
@@ -99,6 +100,11 @@ struct ContentView: View {
 
                 if let summary = state.scanResult?.summary, let hidden = state.scanResult?.hiddenSpace {
                     HiddenSpaceStrip(summary: summary, hidden: hidden, state: state)
+                    Divider()
+                }
+
+                if state.activeSection != .quickFind {
+                    InAppSearchBar(state: state, isFilterFocused: $isFilterFocused)
                     Divider()
                 }
 
@@ -204,6 +210,70 @@ struct ContentView: View {
                 Task { await state.loadAppsAndOrphans() }
             }
         }
+        .onChange(of: state.filterFocusNonce) { _, _ in
+            isFilterFocused = true
+        }
+    }
+}
+
+private struct InAppSearchBar: View {
+    @Bindable var state: AppState
+    var isFilterFocused: FocusState<Bool>.Binding
+
+    private var placeholder: String {
+        switch state.activeSection {
+        case .spaceMap: return "Search scanned files & folders (⌘F), or press ↵ for whole-Mac Quick Find…"
+        case .duplicates: return "Filter duplicate groups by filename or path (⌘F), or ↵ for Quick Find…"
+        case .categories: return "Filter caches & rules by name or path (⌘F), or ↵ for Quick Find…"
+        case .growthDiff: return "Filter growth entries by path (⌘F), or ↵ for Quick Find…"
+        case .appsOrphans: return "Filter installed apps & orphans (⌘F), or ↵ for Quick Find…"
+        case .quickFind: return "Search files…"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            TextField(placeholder, text: $state.filterQuery)
+                .textFieldStyle(.plain)
+                .font(.callout)
+                .focused(isFilterFocused)
+                .onSubmit {
+                    if !state.filterQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        state.pivotToQuickFind()
+                    }
+                }
+
+            if !state.filterQuery.isEmpty {
+                Button {
+                    state.filterQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+
+                Button("Search Mac →") {
+                    state.pivotToQuickFind()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Search across your entire Mac with Quick Find (OCR + PDF + Semantic)")
+            } else {
+                Text("⌘F")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+        .background(Color.secondary.opacity(0.05))
     }
 }
 

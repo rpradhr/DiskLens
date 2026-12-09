@@ -44,6 +44,13 @@ struct SpaceMapView: View {
 
                     Divider()
 
+                    if let rootNode = state.scanResult?.rootNode,
+                       !state.filterQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        let matches = AppState.searchNodes(in: rootNode, query: state.filterQuery, limit: 25)
+                        SpaceMapSearchResultsStrip(matches: matches, state: state)
+                        Divider()
+                    }
+
                     switch state.mapMode {
                     case .sunburst:
                         NativeSunburstView(
@@ -440,7 +447,75 @@ private struct NativeFolderListView: View {
 
 // MARK: - Inspector Sidebar
 
-private struct InspectorSidebar: View {
+private struct SpaceMapSearchResultsStrip: View {
+    let matches: [FileNode]
+    @Bindable var state: AppState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Matches in scan: \(matches.count)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if matches.isEmpty {
+                    Button("Search entire Mac in Quick Find →") {
+                        state.pivotToQuickFind()
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                }
+            }
+
+            if !matches.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(matches, id: \.path) { node in
+                            Button {
+                                state.selectedPath = node.path
+                                if node.isDirectory && !node.children.isEmpty {
+                                    state.zoomPath = node.path
+                                } else {
+                                    let parent = URL(fileURLWithPath: node.path).deletingLastPathComponent().path
+                                    if let root = state.scanResult?.rootNode,
+                                       AppState.findNode(in: root, path: parent) != nil {
+                                        state.zoomPath = parent
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: node.path))
+                                        .resizable()
+                                        .frame(width: 14, height: 14)
+                                    Text(node.name)
+                                        .font(.caption.weight(.medium))
+                                        .lineLimit(1)
+                                    Text(AppState.formatBytes(state.sizeMode.bytes(for: node)))
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    state.selectedPath == node.path
+                                        ? state.theme.accentColor.opacity(0.18)
+                                        : Color.secondary.opacity(0.1),
+                                    in: RoundedRectangle(cornerRadius: 6)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+}
+
+struct InspectorSidebar: View {
     let node: FileNode
     let state: AppState
 

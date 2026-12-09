@@ -4,6 +4,7 @@ import DiskLensCore
 
 struct DuplicatesView: View {
     @Bindable var state: AppState
+    @State private var selectedGroupID: String?
 
     private let minSizeChoices: [(label: String, bytes: Int64)] = [
         ("4 KB", 4_096),
@@ -89,7 +90,30 @@ struct DuplicatesView: View {
                             description: Text("No duplicate files ≥ \(AppState.formatBytes(report.minSizeBytes)) found under \(report.rootPath).")
                         )
                     } else {
-                        List(report.groups) { group in
+                        let q = state.filterQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                        let queryFiltered = q.isEmpty ? report.groups : report.groups.filter { grp in
+                            grp.sha256.lowercased().contains(q)
+                                || grp.files.contains(where: { $0.name.lowercased().contains(q) || $0.path.lowercased().contains(q) })
+                        }
+                        let displayedGroups = selectedGroupID == nil ? queryFiltered : queryFiltered.filter { $0.id == selectedGroupID }
+
+                        DuplicateVisualBreakdown(
+                            report: report,
+                            groups: queryFiltered,
+                            selectedGroupID: $selectedGroupID,
+                            accentColor: state.theme.accentColor
+                        )
+
+                        Divider()
+
+                        if displayedGroups.isEmpty {
+                            ContentUnavailableView(
+                                "No Matching Duplicate Groups",
+                                systemImage: "line.3.horizontal.decrease.circle",
+                                description: Text("Clear the filter to view all \(report.groupCount) duplicate group(s).")
+                            )
+                        } else {
+                            List(displayedGroups) { group in
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     Text("\(AppState.formatBytes(group.fileSizeBytes)) × \(group.files.count) copies")
@@ -166,6 +190,7 @@ struct DuplicatesView: View {
                             .padding(.vertical, 6)
                         }
                         .listStyle(.inset)
+                        }
                     }
                 }
             } else {
@@ -190,6 +215,106 @@ struct DuplicatesView: View {
                 ))
             }
         }
+    }
+}
+
+private struct DuplicateVisualBreakdown: View {
+    let report: DuplicateScanReport
+    let groups: [DuplicateGroup]
+    @Binding var selectedGroupID: String?
+    let accentColor: Color
+
+    var body: some View {
+        let keptBytes = groups.reduce(Int64(0)) { $0 + $1.fileSizeBytes }
+        let wasteBytes = groups.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
+        let cloneCount = groups.reduce(0) { acc, grp in
+            acc + grp.files.filter(\.isAPFSClone).count
+        }
+        let total = max(Int64(1), keptBytes + wasteBytes)
+        let topGroups = Array(groups.sorted { $0.reclaimableBytes > $1.reclaimableBytes }.prefix(6))
+        let maxWaste = max(Int64(1), topGroups.first?.reclaimableBytes ?? 1)
+
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Duplicate Footprint")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if selectedGroupID != nil {
+                    Button("Show All Groups") {
+                        selectedGroupID = nil
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                }
+            }
+
+            // Proportional stacked bar
+            GeometryReader { geo in
+                let wasteW = geo.size.width * CGFloat(Double(wasteBytes) / Double(total))
+                let keptW = max(0, geo.size.width - wasteW)
+                HStack(spacing: 2) {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.orange)
+                        .frame(width: max(wasteBytes > 0 ? 6 : 0, wasteW))
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.teal.opacity(0.85))
+                        .frame(width: max(keptBytes > 0 ? 6 : 0, keptW))
+                }
+            }
+            .frame(height: 10)
+
+            HStack(spacing: 14) {
+                Label("Reclaimable Waste: \(AppState.formatBytes(wasteBytes))", systemImage: "circle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                Label("Kept Originals: \(AppState.formatBytes(keptBytes))", systemImage: "circle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.teal)
+                if cloneCount > 0 {
+                    Label("APFS Clones (0 B extra): \(cloneCount)", systemImage: "circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.blue)
+                }
+            }
+
+            if !topGroups.isEmpty {
+                VStack(spacing: 5) {
+                    ForEach(topGroups) { grp in
+                        let isSel = selectedGroupID == grp.id
+                        let title = grp.files.first?.name ?? String(grp.sha256.prefix(10))
+                        let ratio = Double(grp.reclaimableBytes) / Double(maxWaste)
+                        Button {
+                            selectedGroupID = isSel ? nil : grp.id
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(title)
+                                    .font(.caption)
+                                    .lineLimit(1)
+                                    .frame(width: 170, alignment: .leading)
+                                GeometryReader { g in
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(isSel ? accentColor : Color.orange.opacity(0.75))
+                                        .frame(width: max(6, g.size.width * CGFloat(ratio)))
+                                }
+                                .frame(height: 10)
+                                Text("×\(grp.files.count) · \(AppState.formatBytes(grp.reclaimableBytes))")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 110, alignment: .trailing)
+                            }
+                            .padding(.vertical, 2)
+                            .padding(.horizontal, 6)
+                            .background(isSel ? accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color.secondary.opacity(0.04))
     }
 }
 
