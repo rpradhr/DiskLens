@@ -9,6 +9,7 @@ struct QuickFindView: View {
 
     @State private var activeFilterChip: String = ""
     @State private var selectedSourceReason: String?
+    @State private var isSearchHovered: Bool = false
     @FocusState private var isSearchFocused: Bool
 
     private let filterChips: [(label: String, prefix: String)] = [
@@ -34,46 +35,108 @@ struct QuickFindView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Search header
-            VStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
+            // Search header (Google-style elevated capsule pill)
+            VStack(spacing: 12) {
+                let isElevated = isSearchFocused || isSearchHovered
+                let isSemanticActive = state.quickFindQuery.lowercased().contains("mode:semantic")
+                    || state.quickFindQuery.trimmingCharacters(in: .whitespaces).hasPrefix("~")
 
-                    TextField("Search files, OCR screenshots, PDFs, or concepts (~query)…", text: $state.quickFindQuery)
-                        .textFieldStyle(.plain)
-                        .font(.title3)
-                        .focused($isSearchFocused)
-                        .onSubmit {
-                            if let item = selectedItem {
-                                state.openFile(item.path)
-                                onClosePanel?()
-                            } else {
-                                Task { await state.runQuickFind() }
+                HStack {
+                    Spacer(minLength: 0)
+
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(isSearchFocused ? state.theme.accentColor : .secondary)
+
+                        TextField("Search files, OCR screenshots, PDFs, or concepts (~query)…", text: $state.quickFindQuery)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 16))
+                            .focused($isSearchFocused)
+                            .onSubmit {
+                                if let item = selectedItem {
+                                    state.openFile(item.path)
+                                    onClosePanel?()
+                                } else {
+                                    Task { await state.runQuickFind() }
+                                }
                             }
+
+                        if state.isSearchingQuickFind {
+                            ProgressView().controlSize(.small)
+                        } else if !state.quickFindQuery.isEmpty {
+                            Button {
+                                state.quickFindQuery = ""
+                                state.quickFindReport = nil
+                                state.selectedQuickFindPath = nil
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Clear search")
                         }
 
-                    if state.isSearchingQuickFind {
-                        ProgressView().controlSize(.small)
-                    } else if !state.quickFindQuery.isEmpty {
+                        Divider()
+                            .frame(height: 18)
+
                         Button {
-                            state.quickFindQuery = ""
-                            state.quickFindReport = nil
-                            state.selectedQuickFindPath = nil
+                            Haptics.tap()
+                            applyChip(isSemanticActive ? "" : "mode:semantic")
                         } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(isSemanticActive ? state.theme.accentColor : .secondary)
+                                .padding(6)
+                                .background(isSemanticActive ? state.theme.accentColor.opacity(0.14) : Color.clear, in: Circle())
                         }
                         .buttonStyle(.plain)
+                        .help("Toggle Semantic Search (mode:semantic)")
+
+                        Button {
+                            Haptics.tap()
+                            state.quickFindScopeToFolder.toggle()
+                        } label: {
+                            Image(systemName: state.quickFindScopeToFolder ? "folder.fill" : "folder")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(state.quickFindScopeToFolder ? state.theme.accentColor : .secondary)
+                                .padding(6)
+                                .background(state.quickFindScopeToFolder ? state.theme.accentColor.opacity(0.14) : Color.clear, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(state.quickFindScopeToFolder ? "Searching current folder only (click for whole Mac)" : "Searching whole Mac (click for current folder only)")
+                    }
+                    .padding(.horizontal, 18)
+                    .frame(height: 46)
+                    .frame(maxWidth: 740)
+                    .background(Color(nsColor: .controlBackgroundColor), in: Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(
+                                isSearchFocused
+                                    ? state.theme.accentColor.opacity(0.75)
+                                    : Color.primary.opacity(isSearchHovered ? 0.18 : 0.10),
+                                lineWidth: isSearchFocused ? 1.5 : 1.0
+                            )
+                    )
+                    .shadow(
+                        color: Color.black.opacity(isElevated ? 0.14 : 0.06),
+                        radius: isElevated ? 12 : 5,
+                        x: 0,
+                        y: isElevated ? 4 : 2
+                    )
+                    .onHover { hovering in
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            isSearchHovered = hovering
+                        }
                     }
 
-                    Toggle("This folder only", isOn: $state.quickFindScopeToFolder)
-                        .toggleStyle(.checkbox)
-                        .font(.caption)
+                    Spacer(minLength: 0)
                 }
 
                 HStack(spacing: 6) {
+                    Spacer(minLength: 0)
                     ForEach(filterChips, id: \.label) { chip in
                         let isSelected = activeFilterChip == chip.prefix
                         Button(chip.label) {
@@ -83,17 +146,18 @@ struct QuickFindView: View {
                         .tint(isSelected ? state.theme.accentColor : .secondary)
                         .controlSize(.small)
                     }
-
-                    Spacer()
-
                     if let rep = state.quickFindReport {
-                        Text("\(rep.totalCount) match(es) · \(rep.durationMs) ms")
+                        Text("· \(rep.totalCount) match(es) · \(rep.durationMs) ms")
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
+                            .padding(.leading, 4)
                     }
+                    Spacer(minLength: 0)
                 }
             }
-            .padding(14)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(state.theme.surfaceTint)
 
             Divider()
 

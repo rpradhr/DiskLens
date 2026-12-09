@@ -228,61 +228,119 @@ struct ContentView: View {
 private struct InAppSearchBar: View {
     @Bindable var state: AppState
     var isFilterFocused: FocusState<Bool>.Binding
+    @State private var isHovered: Bool = false
 
     private var placeholder: String {
         switch state.activeSection {
-        case .spaceMap: return "Search scanned files & folders (⌘F), or press ↵ for whole-Mac Quick Find…"
-        case .duplicates: return "Filter duplicate groups by filename or path (⌘F), or ↵ for Quick Find…"
-        case .categories: return "Filter caches & rules by name or path (⌘F), or ↵ for Quick Find…"
-        case .growthDiff: return "Filter growth entries by path (⌘F), or ↵ for Quick Find…"
-        case .appsOrphans: return "Filter installed apps & orphans (⌘F), or ↵ for Quick Find…"
+        case .spaceMap: return "Search scanned files & folders, or press ↵ for Quick Find…"
+        case .duplicates: return "Filter duplicate groups by filename or path…"
+        case .categories: return "Filter caches & rules by name or path…"
+        case .growthDiff: return "Filter growth entries by path…"
+        case .appsOrphans: return "Filter installed apps & orphans…"
         case .quickFind: return "Search files…"
         }
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+        let isFocused = isFilterFocused.wrappedValue
+        let isElevated = isFocused || isHovered
 
-            TextField(placeholder, text: $state.filterQuery)
-                .textFieldStyle(.plain)
-                .font(.callout)
-                .focused(isFilterFocused)
-                .onSubmit {
-                    if !state.filterQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        state.pivotToQuickFind()
+        HStack {
+            Spacer(minLength: 0)
+
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(isFocused ? state.theme.accentColor : .secondary)
+
+                TextField(placeholder, text: $state.filterQuery)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14.5))
+                    .focused(isFilterFocused)
+                    .onSubmit {
+                        if !state.filterQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            state.pivotToQuickFind()
+                        }
                     }
-                }
 
-            if !state.filterQuery.isEmpty {
-                Button {
-                    state.filterQuery = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
+                if !state.filterQuery.isEmpty {
+                    Button {
+                        state.filterQuery = ""
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Clear search")
 
-                Button("Search Mac →") {
-                    state.pivotToQuickFind()
+                    Divider()
+                        .frame(height: 16)
+
+                    Button {
+                        state.pivotToQuickFind()
+                    } label: {
+                        Label("Search Mac", systemImage: "sparkles")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(state.theme.accentColor.opacity(0.14), in: Capsule())
+                            .foregroundStyle(state.theme.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Search across your entire Mac with Quick Find (OCR + PDF + Semantic)")
+                } else {
+                    Text("⌘F")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.secondary.opacity(0.10), in: Capsule())
+
+                    Divider()
+                        .frame(height: 16)
+
+                    Button {
+                        state.pivotToQuickFind()
+                    } label: {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(state.theme.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open Quick Find across your whole Mac (⌥Space)")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help("Search across your entire Mac with Quick Find (OCR + PDF + Semantic)")
-            } else {
-                Text("⌘F")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.tertiary)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
             }
+            .padding(.horizontal, 16)
+            .frame(height: 40)
+            .frame(maxWidth: 680)
+            .background(Color(nsColor: .controlBackgroundColor), in: Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(
+                        isFocused
+                            ? state.theme.accentColor.opacity(0.75)
+                            : Color.primary.opacity(isHovered ? 0.18 : 0.10),
+                        lineWidth: isFocused ? 1.4 : 1.0
+                    )
+            )
+            .shadow(
+                color: Color.black.opacity(isElevated ? 0.12 : 0.05),
+                radius: isElevated ? 10 : 4,
+                x: 0,
+                y: isElevated ? 3 : 1.5
+            )
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.15)) {
+                    isHovered = hovering
+                }
+            }
+
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 7)
-        .background(Color.secondary.opacity(0.05))
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .background(state.theme.surfaceTint)
     }
 }
 

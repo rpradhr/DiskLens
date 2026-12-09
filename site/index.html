@@ -95,7 +95,13 @@
 
         <div class="workbench-panel" id="panel-quick-find" role="tabpanel" hidden>
           <div class="qf-bar">
-            <input type="search" id="wb-qf-input" class="qf-input" value="" placeholder="Try kind:pdf, invoice, or boarding pass..." aria-label="Filter sample Mac files">
+            <div class="qf-pill">
+              <svg class="qf-pill-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.75"/>
+                <path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+              </svg>
+              <input type="search" id="wb-qf-input" class="qf-input" value="" placeholder="Search files, PDFs, screenshots, or ~concepts..." aria-label="Filter sample Mac files">
+            </div>
             <div class="segmented qf-presets" role="radiogroup" aria-label="Sample search queries">
               <button type="button" class="seg-option" role="radio" aria-checked="true" data-qf-query="all">All</button>
               <button type="button" class="seg-option" role="radio" aria-checked="false" data-qf-query="kind:pdf">PDFs</button>
