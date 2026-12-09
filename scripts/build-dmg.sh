@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="DiskLens"
-VERSION="1.3.0"
+VERSION="1.4.0"
 DIST_DIR="$ROOT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/${APP_NAME}.app"
 DMG_NAME="${APP_NAME}-${VERSION}.dmg"

@@ -18,6 +18,7 @@
   ];
 
   const sunburst = document.getElementById('wb-sunburst');
+  const bentoMiniSvg = document.getElementById('bento-mini-svg');
   const folderList = document.getElementById('wb-folder-list');
   const centerSize = document.getElementById('wb-center-size');
   const centerName = document.getElementById('wb-center-name');
@@ -45,6 +46,21 @@
     ].join(' ');
   }
 
+  function renderBentoMiniSunburst() {
+    if (!bentoMiniSvg) return;
+    bentoMiniSvg.innerHTML = '';
+    let cursor = -Math.PI / 2;
+    folders.forEach((f, idx) => {
+      const span = f.pct * Math.PI * 2;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', describeArc(100, 100, 48, 92, cursor + 0.02, cursor + span - 0.02));
+      path.setAttribute('fill', `var(${f.colorVar})`);
+      path.setAttribute('fill-opacity', idx === 0 ? '0.96' : '0.74');
+      bentoMiniSvg.appendChild(path);
+      cursor += span;
+    });
+  }
+
   function renderSpaceMap() {
     if (!sunburst || !folderList) return;
     sunburst.innerHTML = '';
@@ -60,10 +76,12 @@
       path.setAttribute('fill', `var(${f.colorVar})`);
       path.setAttribute('fill-opacity', isSelected ? '0.96' : '0.68');
       path.setAttribute('class', 'sunburst-arc');
-      path.addEventListener('click', () => selectFolder(idx));
+      path.addEventListener('click', () => {
+        pauseTour();
+        selectFolder(idx);
+      });
       sunburst.appendChild(path);
 
-      // Outer sub-ring accent
       const subPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       subPath.setAttribute('d', describeArc(160, 160, 146, 154, cursor + 0.02, cursor + span * 0.65));
       subPath.setAttribute('fill', `var(${f.colorVar})`);
@@ -85,7 +103,10 @@
         </span>
         <span class="wb-folder-size">${f.size}</span>
       `;
-      btn.addEventListener('click', () => selectFolder(idx));
+      btn.addEventListener('click', () => {
+        pauseTour();
+        selectFolder(idx);
+      });
       folderList.appendChild(btn);
     });
 
@@ -179,11 +200,15 @@
   }
 
   if (qfInput) {
-    qfInput.addEventListener('input', (e) => renderQuickFind(e.target.value));
+    qfInput.addEventListener('input', (e) => {
+      pauseTour();
+      renderQuickFind(e.target.value);
+    });
   }
 
   document.querySelectorAll('[data-qf-query]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      pauseTour();
       document.querySelectorAll('[data-qf-query]').forEach((b) => b.setAttribute('aria-checked', 'false'));
       btn.setAttribute('aria-checked', 'true');
       const val = btn.getAttribute('data-qf-query') || 'all';
@@ -217,13 +242,24 @@
 
   // Workbench tab switching
   const tabButtons = document.querySelectorAll('[data-wb-tab]');
+  function activateTab(target) {
+    tabButtons.forEach((b) => b.setAttribute('aria-selected', String(b.getAttribute('data-wb-tab') === target)));
+    document.querySelectorAll('.workbench-panel').forEach((panel) => {
+      panel.hidden = panel.id !== `panel-${target}`;
+    });
+  }
+
   tabButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-wb-tab');
-      tabButtons.forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
-      document.querySelectorAll('.workbench-panel').forEach((panel) => {
-        panel.hidden = panel.id !== `panel-${target}`;
-      });
+      pauseTour();
+      activateTab(btn.getAttribute('data-wb-tab'));
+    });
+  });
+
+  document.querySelectorAll('[data-bento-jump]').forEach((card) => {
+    card.addEventListener('click', () => {
+      pauseTour();
+      activateTab(card.getAttribute('data-bento-jump'));
     });
   });
 
@@ -232,9 +268,102 @@
   const themeSelect = document.getElementById('wb-theme-select');
   if (workbench && themeSelect) {
     themeSelect.addEventListener('change', (e) => {
+      pauseTour();
       workbench.setAttribute('data-wb-theme', e.target.value);
     });
   }
+
+  // Looping Pauseable Product-in-Action Demo Tour
+  const tourToggleBtn = document.getElementById('tour-toggle-btn');
+  const tourProgressFill = document.getElementById('tour-progress-fill');
+  const bentoDemoQuery = document.getElementById('bento-demo-query');
+  const bentoCards = document.querySelectorAll('.bento-card');
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const tourScenes = [
+    {
+      tab: 'bento',
+      onEnter: () => {
+        if (bentoDemoQuery) bentoDemoQuery.textContent = 'Search files, OCR screenshots, PDFs, or ~concepts';
+        bentoCards.forEach((c, i) => c.classList.toggle('is-spotlight', i === 0));
+      }
+    },
+    {
+      tab: 'space-map',
+      onEnter: () => {
+        selectFolder(0);
+      }
+    },
+    {
+      tab: 'quick-find',
+      onEnter: () => {
+        if (qfInput) qfInput.value = 'boarding';
+        renderQuickFind('boarding');
+      }
+    },
+    {
+      tab: 'duplicates',
+      onEnter: () => {}
+    }
+  ];
+
+  let tourRunning = !prefersReducedMotion;
+  let sceneIndex = 0;
+  let sceneElapsedMs = 0;
+  const sceneDurationMs = 3600;
+  let tourTimer = null;
+
+  function applyScene(idx) {
+    const scene = tourScenes[idx];
+    if (!scene) return;
+    activateTab(scene.tab);
+    scene.onEnter();
+  }
+
+  function updateTourButton() {
+    if (!tourToggleBtn) return;
+    tourToggleBtn.textContent = tourRunning ? 'Pause demo' : 'Play demo';
+    tourToggleBtn.setAttribute('aria-label', tourRunning ? 'Pause product tour' : 'Play product tour');
+  }
+
+  function pauseTour() {
+    if (!tourRunning) return;
+    tourRunning = false;
+    bentoCards.forEach((c) => c.classList.remove('is-spotlight'));
+    if (tourProgressFill) tourProgressFill.style.width = '0%';
+    updateTourButton();
+  }
+
+  function startTour() {
+    tourRunning = true;
+    sceneElapsedMs = 0;
+    applyScene(sceneIndex);
+    updateTourButton();
+  }
+
+  if (tourToggleBtn) {
+    tourToggleBtn.addEventListener('click', () => {
+      if (tourRunning) {
+        pauseTour();
+      } else {
+        startTour();
+      }
+    });
+    updateTourButton();
+  }
+
+  tourTimer = window.setInterval(() => {
+    if (!tourRunning) return;
+    sceneElapsedMs += 100;
+    if (tourProgressFill) {
+      tourProgressFill.style.width = `${Math.min(100, (sceneElapsedMs / sceneDurationMs) * 100)}%`;
+    }
+    if (sceneElapsedMs >= sceneDurationMs) {
+      sceneElapsedMs = 0;
+      sceneIndex = (sceneIndex + 1) % tourScenes.length;
+      applyScene(sceneIndex);
+    }
+  }, 100);
 
   // APFS comparison toggle
   const apfsData = {
@@ -279,7 +408,7 @@
   if (copyBtn) {
     copyBtn.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText('shasum -a 256 DiskLens-1.3.0.dmg');
+        await navigator.clipboard.writeText('shasum -a 256 DiskLens-1.4.0.dmg');
         copyBtn.textContent = 'Copied';
         setTimeout(() => {
           copyBtn.textContent = 'Copy command';
@@ -290,6 +419,7 @@
     });
   }
 
+  renderBentoMiniSunburst();
   renderSpaceMap();
   renderQuickFind('all');
 })();

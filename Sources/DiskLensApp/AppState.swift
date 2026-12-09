@@ -5,6 +5,7 @@ import Observation
 import DiskLensCore
 
 enum SidebarSection: String, CaseIterable, Identifiable {
+    case overview = "Home"
     case spaceMap = "Space Map"
     case quickFind = "Quick Find"
     case duplicates = "Duplicates"
@@ -14,8 +15,21 @@ enum SidebarSection: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var shortLabel: String {
+        switch self {
+        case .overview: return "Home"
+        case .spaceMap: return "Map"
+        case .quickFind: return "Find"
+        case .duplicates: return "Dupes"
+        case .categories: return "Caches"
+        case .growthDiff: return "Growth"
+        case .appsOrphans: return "Apps"
+        }
+    }
+
     var symbol: String {
         switch self {
+        case .overview: return "square.grid.2x2.fill"
         case .spaceMap: return "chart.pie.fill"
         case .quickFind: return "magnifyingglass"
         case .duplicates: return "doc.on.doc.fill"
@@ -79,7 +93,7 @@ final class AppState {
     var scanResult: ScanResult?
     var volumeInfo: HiddenSpaceInfo?
 
-    var activeSection: SidebarSection = .spaceMap
+    var activeSection: SidebarSection = .overview
     var sizeMode: SizeMode = .physical
     var mapMode: MapMode = .sunburst
     var theme: AppTheme = AppTheme(persistedRawValue: UserDefaults.standard.string(forKey: "disklens.theme") ?? "") {
@@ -181,6 +195,16 @@ final class AppState {
 
     var totalStagedBytes: Int64 {
         stagedActions.reduce(0) { $0 + max(0, $1.estimatedBytes) }
+    }
+
+    var safeToCleanMatches: [RuleMatch] {
+        (scanResult?.categoryMatches ?? []).filter {
+            $0.rule.safetyTier == .safeToPurge || $0.rule.safetyTier == .regenerableCache
+        }
+    }
+
+    var safeToCleanBytes: Int64 {
+        safeToCleanMatches.reduce(0) { $0 + $1.physicalBytes }
     }
 
     var topInsight: StorageInsight? {
