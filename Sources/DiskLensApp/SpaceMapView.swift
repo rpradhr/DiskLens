@@ -50,6 +50,7 @@ struct SpaceMapView: View {
                             root: zoomed,
                             sizeMode: state.sizeMode,
                             selectedPath: selected.path,
+                            palette: state.theme.chartPalette,
                             onSelect: { state.selectedPath = $0.path },
                             onDrillDown: { node in
                                 state.selectedPath = node.path
@@ -122,14 +123,11 @@ private struct NativeSunburstView: View {
     let root: FileNode
     let sizeMode: SizeMode
     let selectedPath: String
+    let palette: [Color]
     let onSelect: (FileNode) -> Void
     let onDrillDown: (FileNode) -> Void
 
     @State private var hoveredNode: FileNode?
-
-    private static let palette: [Color] = [
-        .blue, .teal, .indigo, .orange, .purple, .mint, .cyan, .pink
-    ]
 
     private var arcs: [SunburstArc] {
         var result: [SunburstArc] = []
@@ -147,8 +145,8 @@ private struct NativeSunburstView: View {
                 let parentBytes = Double(max(1, sizeMode.bytes(for: parent)))
                 let childSpan = span * (childBytes / parentBytes)
                 guard childSpan > 0.025 else { continue }
-                let ci = colorIndex ?? (idx % Self.palette.count)
-                let color = Self.palette[ci].opacity(depth == 1 ? 0.92 : (depth == 2 ? 0.72 : 0.54))
+                let ci = colorIndex ?? (idx % max(1, palette.count))
+                let color = palette[ci].opacity(depth == 1 ? 0.92 : (depth == 2 ? 0.72 : 0.54))
 
                 result.append(SunburstArc(
                     node: child,

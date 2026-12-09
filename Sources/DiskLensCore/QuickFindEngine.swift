@@ -25,6 +25,7 @@ public final class QuickFindEngine: Sendable {
         public let kindFilter: String?
         public let extensionFilter: String?
         public let minSizeBytes: Int64?
+        public let semanticOnly: Bool
 
         public var isEmpty: Bool {
             terms.isEmpty && kindFilter == nil && extensionFilter == nil && minSizeBytes == nil
@@ -32,8 +33,11 @@ public final class QuickFindEngine: Sendable {
     }
 
     private static let ignoredPathSegments = ["/.git/", "/node_modules/", "/.build/", "/DerivedData/"]
+    private let semanticStore: SemanticIndexStore?
 
-    public init() {}
+    public init(semanticStore: SemanticIndexStore? = SemanticIndexStore()) {
+        self.semanticStore = semanticStore
+    }
 
     public static func parseQuery(_ raw: String) -> ParsedQuery {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -41,10 +45,16 @@ public final class QuickFindEngine: Sendable {
         var kindFilter: String?
         var extFilter: String?
         var minSize: Int64?
+        var semanticOnly = false
 
         for token in trimmed.split(whereSeparator: { $0.isWhitespace }).map(String.init) {
             let lower = token.lowercased()
-            if lower.hasPrefix("kind:") {
+            if lower == "mode:semantic" {
+                semanticOnly = true
+            } else if lower.hasPrefix("~") && token.count > 1 {
+                semanticOnly = true
+                terms.append(String(token.dropFirst()))
+            } else if lower.hasPrefix("kind:") {
                 let k = String(lower.dropFirst(5))
                 if !k.isEmpty { kindFilter = k }
             } else if lower.hasPrefix("ext:") {
@@ -62,7 +72,8 @@ public final class QuickFindEngine: Sendable {
             terms: terms,
             kindFilter: kindFilter,
             extensionFilter: extFilter,
-            minSizeBytes: minSize
+            minSizeBytes: minSize,
+            semanticOnly: semanticOnly
         )
     }
 
@@ -102,10 +113,76 @@ public final class QuickFindEngine: Sendable {
             return QuickFindReport(query: parsed.rawQuery, scopePath: normalizedScope, durationMs: 1, totalCount: 0, results: [])
         }
 
-        var items = runSpotlightQuery(parsed: parsed, scopePath: normalizedScope, options: options)
-        if items.isEmpty, let scope = normalizedScope {
-            items = runFilesystemFallback(parsed: parsed, scopePath: scope, options: options)
+        var items: [QuickFindResultItem] = []
+        if !parsed.semanticOnly {
+            items = runSpotlightQuery(parsed: parsed, scopePath: normalizedScope, options: options)
+            if items.isEmpty, let scope = normalizedScope {
+                items = runFilesystemFallback(parsed: parsed, scopePath: scope, options: options)
+            }
         }
+
+        let semanticHits = semanticStore?.search(
+            query: parsed.terms.isEmpty ? parsed.rawQuery : parsed.terms.joined(separator: " "),
+            terms: parsed.terms,
+            scopePath: normalizedScope,
+            kindFilter: parsed.kindFilter,
+            extFilter: parsed.extensionFilter,
+            minSizeBytes: parsed.minSizeBytes,
+            limit: options.limit
+        ) ?? []
+
+        var byPath: [String: QuickFindResultItem] = [:]
+        byPath.reserveCapacity(items.count + semanticHits.count)
+        for item in items {
+            byPath[item.path] = item
+        }
+
+        for hit in semanticHits {
+            if let existing = byPath[hit.path] {
+                let boost = hit.ftsScore > 0 ? 35.0 : 20.0
+                let keepNameReason = ["Exact", "Prefix", "Filename"].contains(existing.matchReason)
+                byPath[hit.path] = QuickFindResultItem(
+                    path: existing.path,
+                    name: existing.name,
+                    directory: existing.directory,
+                    contentType: existing.contentType,
+                    logicalBytes: existing.logicalBytes,
+                    physicalBytes: existing.physicalBytes,
+                    lastModifiedAt: existing.lastModifiedAt,
+                    lastUsedAt: existing.lastUsedAt,
+                    isDirectory: existing.isDirectory,
+                    isApplication: existing.isApplication,
+                    matchScore: existing.matchScore + boost,
+                    matchReason: keepNameReason ? existing.matchReason : hit.matchReason,
+                    snippet: hit.snippet ?? existing.snippet
+                )
+            } else {
+                var st = stat()
+                guard lstat(hit.path, &st) == 0 else { continue }
+                let physical = Int64(st.st_blocks) * 512
+                let logical = max(hit.size, Int64(st.st_size))
+                if let minSize = parsed.minSizeBytes, max(logical, physical) < minSize {
+                    continue
+                }
+                byPath[hit.path] = QuickFindResultItem(
+                    path: hit.path,
+                    name: hit.name,
+                    directory: hit.directory,
+                    contentType: nil,
+                    logicalBytes: logical,
+                    physicalBytes: physical,
+                    lastModifiedAt: hit.mtime,
+                    lastUsedAt: nil,
+                    isDirectory: false,
+                    isApplication: false,
+                    matchScore: hit.combinedScore,
+                    matchReason: hit.matchReason,
+                    snippet: hit.snippet
+                )
+            }
+        }
+
+        items = Array(byPath.values)
 
         items.sort {
             if $0.matchScore != $1.matchScore {

@@ -155,7 +155,18 @@ struct ContentView: View {
                     } label: {
                         Label("Quick Find", systemImage: "magnifyingglass")
                     }
-                    .help("Floating Quick Find (⌘⇧F)")
+                    .help("Floating Quick Find (⌥Space or ⌘⇧F)")
+
+                    Menu {
+                        Picker("Color Theme", selection: $state.theme) {
+                            ForEach(AppTheme.allCases) { theme in
+                                Text(theme.rawValue).tag(theme)
+                            }
+                        }
+                    } label: {
+                        Label("Theme", systemImage: "paintpalette")
+                    }
+                    .help("Switch Color Theme")
 
                     Picker("Accounting", selection: $state.sizeMode) {
                         ForEach(SizeMode.allCases) { mode in

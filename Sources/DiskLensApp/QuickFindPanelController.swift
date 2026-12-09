@@ -16,16 +16,17 @@ final class QuickFindPanelController {
     }
 
     func show(state: AppState) {
+        state.quickFindFocusNonce += 1
         if panel == nil {
             let content = QuickFindView(state: state) { [weak self] in
                 self?.panel?.orderOut(nil)
             }
-            .frame(width: 780, height: 480)
+            .frame(width: 840, height: 540)
             .background(.ultraThinMaterial)
 
             let hosting = NSHostingController(rootView: content)
             let p = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 780, height: 480),
+                contentRect: NSRect(x: 0, y: 0, width: 840, height: 540),
                 styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false

@@ -598,6 +598,7 @@ public struct QuickFindResultItem: Codable, Sendable, Identifiable {
     public let isApplication: Bool
     public let matchScore: Double
     public let matchReason: String
+    public let snippet: String?
 
     public init(
         path: String,
@@ -611,7 +612,8 @@ public struct QuickFindResultItem: Codable, Sendable, Identifiable {
         isDirectory: Bool,
         isApplication: Bool,
         matchScore: Double,
-        matchReason: String
+        matchReason: String,
+        snippet: String? = nil
     ) {
         self.path = path
         self.name = name
@@ -625,6 +627,7 @@ public struct QuickFindResultItem: Codable, Sendable, Identifiable {
         self.isApplication = isApplication
         self.matchScore = matchScore
         self.matchReason = matchReason
+        self.snippet = snippet
     }
 }
 
@@ -647,5 +650,104 @@ public struct QuickFindReport: Codable, Sendable {
         self.durationMs = durationMs
         self.totalCount = totalCount
         self.results = results
+    }
+}
+
+public struct SemanticIndexStats: Codable, Sendable {
+    public let dbPath: String
+    public let indexedFileCount: Int
+    public let ocrFileCount: Int
+    public let vectorCount: Int
+    public let totalIndexedBytes: Int64
+    public let lastIndexedAt: TimeInterval?
+    public let indexedRoots: [String]
+
+    public init(
+        dbPath: String,
+        indexedFileCount: Int,
+        ocrFileCount: Int,
+        vectorCount: Int,
+        totalIndexedBytes: Int64,
+        lastIndexedAt: TimeInterval?,
+        indexedRoots: [String]
+    ) {
+        self.dbPath = dbPath
+        self.indexedFileCount = indexedFileCount
+        self.ocrFileCount = ocrFileCount
+        self.vectorCount = vectorCount
+        self.totalIndexedBytes = totalIndexedBytes
+        self.lastIndexedAt = lastIndexedAt
+        self.indexedRoots = indexedRoots
+    }
+}
+
+public struct SemanticIndexProgress: Codable, Sendable {
+    public let rootPath: String
+    public let scannedFiles: Int
+    public let indexedFiles: Int
+    public let skippedUnchanged: Int
+    public let ocrFiles: Int
+    public let currentFile: String?
+    public let isComplete: Bool
+    public let durationMs: Int
+
+    public init(
+        rootPath: String,
+        scannedFiles: Int,
+        indexedFiles: Int,
+        skippedUnchanged: Int,
+        ocrFiles: Int,
+        currentFile: String?,
+        isComplete: Bool,
+        durationMs: Int
+    ) {
+        self.rootPath = rootPath
+        self.scannedFiles = scannedFiles
+        self.indexedFiles = indexedFiles
+        self.skippedUnchanged = skippedUnchanged
+        self.ocrFiles = ocrFiles
+        self.currentFile = currentFile
+        self.isComplete = isComplete
+        self.durationMs = durationMs
+    }
+}
+
+public struct SemanticSearchHit: Codable, Sendable {
+    public let path: String
+    public let name: String
+    public let directory: String
+    public let extractionKind: String
+    public let snippet: String?
+    public let ftsScore: Double
+    public let semanticScore: Double
+    public let combinedScore: Double
+    public let matchReason: String
+    public let mtime: TimeInterval
+    public let size: Int64
+
+    public init(
+        path: String,
+        name: String,
+        directory: String,
+        extractionKind: String,
+        snippet: String?,
+        ftsScore: Double,
+        semanticScore: Double,
+        combinedScore: Double,
+        matchReason: String,
+        mtime: TimeInterval,
+        size: Int64
+    ) {
+        self.path = path
+        self.name = name
+        self.directory = directory
+        self.extractionKind = extractionKind
+        self.snippet = snippet
+        self.ftsScore = ftsScore
+        self.semanticScore = semanticScore
+        self.combinedScore = combinedScore
+        self.matchReason = matchReason
+        self.mtime = mtime
+        self.size = size
     }
 }

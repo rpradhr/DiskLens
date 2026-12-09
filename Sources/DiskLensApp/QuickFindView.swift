@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import PDFKit
 import DiskLensCore
 
 struct QuickFindView: View {
@@ -15,7 +16,8 @@ struct QuickFindView: View {
         ("Images", "kind:image"),
         ("Code", "kind:code"),
         ("Apps", "kind:app"),
-        (">10 MB", ">10MB")
+        (">10 MB", ">10MB"),
+        ("Semantic", "mode:semantic")
     ]
 
     private var selectedItem: QuickFindResultItem? {
@@ -32,7 +34,7 @@ struct QuickFindView: View {
                         .font(.title3)
                         .foregroundStyle(.secondary)
 
-                    TextField("Search files, apps, or try kind:pdf, ext:swift, >10MB…", text: $state.quickFindQuery)
+                    TextField("Search files, OCR screenshots, PDFs, or concepts (~query)…", text: $state.quickFindQuery)
                         .textFieldStyle(.plain)
                         .font(.title3)
                         .focused($isSearchFocused)
@@ -51,6 +53,7 @@ struct QuickFindView: View {
                         Button {
                             state.quickFindQuery = ""
                             state.quickFindReport = nil
+                            state.selectedQuickFindPath = nil
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundStyle(.secondary)
@@ -63,14 +66,14 @@ struct QuickFindView: View {
                         .font(.caption)
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     ForEach(filterChips, id: \.label) { chip in
                         let isSelected = activeFilterChip == chip.prefix
                         Button(chip.label) {
                             applyChip(chip.prefix)
                         }
                         .buttonStyle(.bordered)
-                        .tint(isSelected ? .accentColor : .secondary)
+                        .tint(isSelected ? state.theme.accentColor : .secondary)
                         .controlSize(.small)
                     }
 
@@ -93,15 +96,17 @@ struct QuickFindView: View {
                     ContentUnavailableView(
                         "No Matching Files",
                         systemImage: "doc.text.magnifyingglass",
-                        description: Text("Try another keyword or clear active kind/size filters.")
+                        description: Text("Try another keyword, clear kind/size filters, or index a folder below for PDF/OCR/semantic search.")
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     HSplitView {
                         List(report.results, selection: $state.selectedQuickFindPath) { item in
-                            HStack(spacing: 10) {
+                            HStack(alignment: .top, spacing: 10) {
                                 Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
                                     .resizable()
-                                    .frame(width: 22, height: 22)
+                                    .frame(width: 24, height: 24)
+                                    .padding(.top, 2)
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.name)
@@ -112,16 +117,26 @@ struct QuickFindView: View {
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                         .truncationMode(.head)
+                                    if let snippet = item.snippet, !snippet.isEmpty {
+                                        Text(snippet)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(2)
+                                            .padding(.top, 1)
+                                    }
                                 }
 
                                 Spacer()
 
-                                VStack(alignment: .trailing, spacing: 2) {
+                                VStack(alignment: .trailing, spacing: 3) {
                                     Text(item.isDirectory ? "Folder" : AppState.formatBytes(item.physicalBytes))
                                         .font(.caption.monospacedDigit())
                                     Text(item.matchReason)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
+                                        .font(.caption2.weight(.medium))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 1)
+                                        .background(badgeColor(for: item.matchReason).opacity(0.16), in: Capsule())
+                                        .foregroundStyle(badgeColor(for: item.matchReason))
                                 }
                             }
                             .padding(.vertical, 3)
@@ -136,29 +151,102 @@ struct QuickFindView: View {
                             }
                         }
                         .listStyle(.inset)
-                        .frame(minWidth: 320, maxWidth: .infinity)
+                        .frame(minWidth: 340, maxWidth: .infinity)
 
                         if let item = selectedItem {
                             QuickFindInspector(item: item, state: state, onClosePanel: onClosePanel)
-                                .frame(minWidth: 260, idealWidth: 300, maxWidth: 360)
+                                .frame(minWidth: 270, idealWidth: 310, maxWidth: 370)
                         }
                     }
                 }
             } else {
                 ContentUnavailableView(
-                    "Instant Quick Find",
+                    "Instant Hybrid Quick Find",
                     systemImage: "magnifyingglass",
-                    description: Text("Search across your Mac via Spotlight metadata and APFS fast scan. Supports kind:pdf, ext:swift, and >10MB.")
+                    description: Text("Fuses Spotlight metadata, APFS fast scan, Vision OCR, PDF text, and on-device semantic embeddings. Try kind:pdf, ext:swift, >10MB, or ~concept.")
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+
+            Divider()
+
+            // Semantic Index & Keyboard Footer
+            HStack(spacing: 10) {
+                if state.isIndexingSemantic {
+                    ProgressView().controlSize(.small)
+                    if let prog = state.semanticProgress {
+                        Text("Indexing \(prog.currentFile ?? "") (\(prog.indexedFiles) updated, \(prog.ocrFiles) OCR)…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    } else {
+                        Text("Indexing Documents, Desktop & Downloads (PDF + Vision OCR + Embeddings)…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                } else {
+                    Image(systemName: "brain.head.profile")
+                        .font(.caption)
+                        .foregroundStyle(state.theme.accentColor)
+                    Text("Index: \(state.semanticStats.indexedFileCount) docs · \(state.semanticStats.ocrFileCount) OCR · \(state.semanticStats.vectorCount) vectors")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                if onClosePanel != nil {
+                    Text("↑↓ Navigate · ↵ Open · ⌥Space Toggle · Esc Close")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+
+                Button("Index Folder…") {
+                    state.chooseFolderToIndex()
+                }
+                .controlSize(.small)
+                .disabled(state.isIndexingSemantic)
+
+                Button("Index Docs & Desktop") {
+                    Task { await state.indexDefaultFolders() }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(state.isIndexingSemantic)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(.bar)
         }
+        .tint(state.theme.accentColor)
         .onAppear {
             isSearchFocused = true
+            state.refreshSemanticStats()
+        }
+        .onChange(of: state.quickFindFocusNonce) { _, _ in
+            isSearchFocused = true
+        }
+        .onKeyPress(.downArrow) {
+            moveSelection(delta: 1)
+            return .handled
+        }
+        .onKeyPress(.upArrow) {
+            moveSelection(delta: -1)
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            if let onClosePanel {
+                onClosePanel()
+                return .handled
+            }
+            return .ignored
         }
         .task(id: "\(state.quickFindQuery)|\(state.quickFindScopeToFolder)") {
             let q = state.quickFindQuery.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !q.isEmpty else {
                 state.quickFindReport = nil
+                state.selectedQuickFindPath = nil
                 return
             }
             try? await Task.sleep(for: .milliseconds(120))
@@ -167,14 +255,35 @@ struct QuickFindView: View {
         }
     }
 
+    private func moveSelection(delta: Int) {
+        guard let results = state.quickFindReport?.results, !results.isEmpty else { return }
+        if let current = state.selectedQuickFindPath,
+           let idx = results.firstIndex(where: { $0.path == current }) {
+            let nextIdx = max(0, min(results.count - 1, idx + delta))
+            state.selectedQuickFindPath = results[nextIdx].path
+        } else {
+            state.selectedQuickFindPath = results.first?.path
+        }
+    }
+
     private func applyChip(_ prefix: String) {
         activeFilterChip = prefix
         let tokens = state.quickFindQuery
             .split(whereSeparator: { $0.isWhitespace })
             .map(String.init)
-            .filter { !$0.lowercased().hasPrefix("kind:") && !$0.hasPrefix(">") }
+            .filter { !$0.lowercased().hasPrefix("kind:") && !$0.hasPrefix(">") && $0.lowercased() != "mode:semantic" }
         let combined = prefix.isEmpty ? tokens : [prefix] + tokens
         state.quickFindQuery = combined.joined(separator: " ")
+    }
+
+    private func badgeColor(for reason: String) -> Color {
+        switch reason {
+        case "OCR Text": return .orange
+        case "PDF Text": return .red
+        case "Semantic": return .purple
+        case "Full Text": return .teal
+        default: return state.theme.accentColor
+        }
     }
 }
 
@@ -183,25 +292,52 @@ private struct QuickFindInspector: View {
     let state: AppState
     var onClosePanel: (() -> Void)?
 
+    @State private var previewImage: NSImage?
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
                         .resizable()
-                        .frame(width: 40, height: 40)
+                        .frame(width: 38, height: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name)
                             .font(.headline)
                             .lineLimit(2)
                         Text(item.matchReason)
-                            .font(.caption)
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
                 }
 
+                if let previewImage {
+                    Image(nsImage: previewImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: 150)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(.separator, lineWidth: 0.5)
+                        )
+                }
+
+                if let snippet = item.snippet, !snippet.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Matched Context")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(snippet)
+                            .font(.caption)
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+
                 Text(item.path)
-                    .font(.caption.monospaced())
+                    .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
 
@@ -263,5 +399,24 @@ private struct QuickFindInspector: View {
             .padding(14)
         }
         .background(.background)
+        .task(id: item.path) {
+            previewImage = nil
+            let path = item.path
+            let isDir = item.isDirectory
+            guard !isDir else { return }
+            let ext = URL(fileURLWithPath: path).pathExtension.lowercased()
+            let loaded = await Task.detached(priority: .utility) { () -> NSImage? in
+                if DocumentTextExtractor.supportedImageExtensions.contains(ext) {
+                    return NSImage(contentsOfFile: path)
+                }
+                if ext == "pdf", let doc = PDFDocument(url: URL(fileURLWithPath: path)), let page = doc.page(at: 0) {
+                    return page.thumbnail(of: NSSize(width: 480, height: 320), for: .mediaBox)
+                }
+                return nil
+            }.value
+            if !Task.isCancelled {
+                previewImage = loaded
+            }
+        }
     }
 }

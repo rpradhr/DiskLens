@@ -152,12 +152,14 @@ struct DiskLensCLI {
                 let queryTokens = positionalArgs(in: rest)
                 let query = queryTokens.joined(separator: " ")
                 guard !query.isEmpty else {
-                    fputs("Usage: disklens find <query> [--scope P] [--limit N] [--json]\n", stderr)
+                    fputs("Usage: disklens find <query> [--scope P] [--limit N] [--index-db P] [--json]\n", stderr)
                     exit(1)
                 }
                 let scope = valueForFlag("--scope", in: rest)
                 let limit = valueForFlag("--limit", in: rest).flatMap(Int.init) ?? 40
-                let engine = QuickFindEngine()
+                let indexDb = valueForFlag("--index-db", in: rest)
+                let store = SemanticIndexStore(dbPath: indexDb)
+                let engine = QuickFindEngine(semanticStore: store)
                 let report = await engine.search(
                     query: query,
                     options: QuickFindEngine.Options(scopePath: scope, limit: limit)
@@ -166,6 +168,43 @@ struct DiskLensCLI {
                     try printJSON(report)
                 } else {
                     printFindHuman(report)
+                }
+
+            case "index":
+                let target = positionalArg(in: rest)
+                let enableOCR = !rest.contains("--no-ocr")
+                let maxFiles = valueForFlag("--max-files", in: rest).flatMap(Int.init) ?? 4000
+                let indexDb = valueForFlag("--index-db", in: rest)
+                let store = SemanticIndexStore(dbPath: indexDb)
+
+                let roots: [String]
+                if let target {
+                    roots = [target]
+                } else {
+                    let home = FileManager.default.homeDirectoryForCurrentUser.path
+                    roots = ["Documents", "Desktop", "Downloads"]
+                        .map { "\(home)/\($0)" }
+                        .filter { FileManager.default.fileExists(atPath: $0) }
+                }
+
+                var reports: [SemanticIndexProgress] = []
+                for root in roots {
+                    let progress = store.indexDirectory(rootPath: root, enableOCR: enableOCR, maxFiles: maxFiles)
+                    reports.append(progress)
+                }
+                let stats = store.stats()
+
+                if jsonOutput {
+                    struct IndexCLIOutput: Codable {
+                        let runs: [SemanticIndexProgress]
+                        let stats: SemanticIndexStats
+                    }
+                    try printJSON(IndexCLIOutput(runs: reports, stats: stats))
+                } else {
+                    for r in reports {
+                        print("Indexed \(r.rootPath): \(r.indexedFiles) updated, \(r.skippedUnchanged) unchanged, \(r.ocrFiles) OCR (\(r.durationMs)ms)")
+                    }
+                    print("Total Semantic Index: \(stats.indexedFileCount) files (\(stats.ocrFileCount) OCR, \(stats.vectorCount) vectors) at \(stats.dbPath)")
                 }
 
             case "rules":
@@ -230,7 +269,7 @@ struct DiskLensCLI {
     }
 
     private static func positionalArgs(in args: [String]) -> [String] {
-        let flagsWithValues: Set<String> = ["--depth", "--db-path", "--rules", "--window", "--category", "--purge", "--apps-dir", "--library-dir", "--host", "--port", "--root", "--static", "--min-size", "--max-groups", "--scope", "--limit"]
+        let flagsWithValues: Set<String> = ["--depth", "--db-path", "--index-db", "--max-files", "--rules", "--window", "--category", "--purge", "--apps-dir", "--library-dir", "--host", "--port", "--root", "--static", "--min-size", "--max-groups", "--scope", "--limit"]
         var skipNext = false
         var collected: [String] = []
         for arg in args {
@@ -310,6 +349,9 @@ struct DiskLensCLI {
         for item in report.results {
             let size = item.isDirectory ? "Folder" : formatBytes(item.physicalBytes)
             print("  [\(item.matchReason)] \(item.name) (\(size)) — \(item.path)")
+            if let snippet = item.snippet, !snippet.isEmpty {
+                print("      \(snippet)")
+            }
         }
     }
 
@@ -319,7 +361,8 @@ struct DiskLensCLI {
 
         Usage:
           disklens scan [path] [--json] [--depth N] [--no-record] [--db-path P] [--rules P]
-          disklens find <query> [--scope P] [--limit N] [--json]
+          disklens find <query> [--scope P] [--limit N] [--index-db P] [--json]
+          disklens index [path] [--no-ocr] [--max-files N] [--index-db P] [--json]
           disklens dupes [path] [--min-size B] [--max-groups N] [--include-bundles] [--json]
           disklens diff [path] [--window 24h|7d|30d|90d] [--json] [--db-path P]
           disklens clean [path] [--dry-run | --apply] [--skip-trash --confirm-permanent] [--category C] [--json]

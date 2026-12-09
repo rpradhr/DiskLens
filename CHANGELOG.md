@@ -2,6 +2,14 @@
 
 All notable changes to **DiskLens** are documented in this file.
 
+## [1.2.0] — 2026-12-09
+
+### Added
+- **On-Device Semantic & OCR File Search (`DocumentTextExtractor`, `SemanticIndexStore`)**: Indexes PDFs (`PDFKit` + scanned PDF fallback), images/screenshots (`Vision` `VNRecognizeTextRequest` OCR), and text/code into SQLite FTS5 (`porter unicode61`) with 512-dim `NLEmbedding` sentence vectors and `Accelerate`/`vDSP` cosine similarity.
+- **Hybrid `QuickFindEngine` Fusion**: Combines Spotlight `MDQuery`, `FastFileSystem` fallback, FTS5 BM25, and semantic vector scoring (`mode:semantic` / `~query`), returning matched context snippets.
+- **Global `⌥Space` Hotkey & Menu Bar Companion**: System-wide Carbon `RegisterEventHotKey` launcher, `MenuBarExtra` status item, keyboard navigation (`↑`/`↓`/`↵`/`Esc`), live PDF/image thumbnail previews, and 5 macOS color themes (`Strata`, `Graphite`, `Indigo Studio`, `Amber Signal`, `Emerald APFS`).
+- **CLI & API Indexing**: Added `disklens index [path] [--no-ocr] [--max-files N] [--index-db P] [--json]`, `GET /api/index/status`, and `POST /api/index`.
+
 ## [1.1.0] — 2026-12-09
 
 ### Added

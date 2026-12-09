@@ -179,8 +179,8 @@ DiskLens includes 6 geometric SVG logo concepts in [`assets/logos/`](assets/logo
 
 ## Roadmap
 
-- **Quick Find (`⌘⇧F`)**: Floating native `NSPanel` file launcher combining Spotlight `MDQuery` instant recall, `Quick Look`, and `Send to Open Dialog` (`⌘↵`).
-- **On-Device Semantic File Search**: Background Core ML text/image indexing on the Apple Neural Engine fused with BM25 full-text search via Reciprocal Rank Fusion.
+- **Quick Find (`⌥Space` / `⌘⇧F`)**: System-wide floating `NSPanel` and Menu Bar companion fusing Spotlight `MDQuery`, APFS fast scan, `PDFKit`, `Vision` OCR, SQLite FTS5, and on-device `NLEmbedding` semantic search with live snippet & thumbnail previews and `Send to Open Dialog`.
+- **5 Native Color Themes**: Strata, Graphite, Indigo Studio, Amber Signal, and Emerald APFS.
 
 ---
 

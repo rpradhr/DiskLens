@@ -112,3 +112,21 @@ Purges a Time Machine local snapshot (`{ "dateString": "2026-12-08-102030", "dry
 
 ### `POST /api/system/reveal` & `POST /api/system/quicklook`
 Reveals a path in Finder (`open -R`) or opens macOS Quick Look (`qlmanage -p`) for `{ "path": "..." }`.
+
+---
+
+## Semantic & OCR Index
+
+### `GET /api/index/status`
+Returns `SemanticIndexStats` (`dbPath`, `indexedFileCount`, `ocrFileCount`, `vectorCount`, `totalIndexedBytes`, `lastIndexedAt`, `indexedRoots`).
+
+### `POST /api/index`
+Incrementally indexes a folder (`PDFKit` + `Vision` OCR + SQLite FTS5 + `NLEmbedding` vectors) and returns `SemanticIndexProgress`.
+
+```json
+{
+  "path": "/Users/alex/Documents",
+  "enableOCR": true,
+  "maxFiles": 4000
+}
+```

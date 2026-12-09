@@ -155,3 +155,27 @@ Start the local HTTP/1.1 API server and optionally serve the built React Web UI.
 ```bash
 disklens serve [--host 127.0.0.1] [--port 7420] [--root P] [--static web/dist] [--apps-dir D] [--library-dir D]
 ```
+
+---
+
+## `find`
+
+Hybrid instant search fusing Spotlight `MDQuery`, APFS fast scan fallback, SQLite FTS5, and on-device `NLEmbedding` semantic search.
+
+```bash
+disklens find <query> [--scope P] [--limit N] [--index-db P] [--json]
+```
+
+Supports inline filters: `kind:pdf|image|video|audio|doc|code|archive|app`, `ext:swift`, `>10MB`, and `mode:semantic` (or `~query`).
+
+---
+
+## `index`
+
+Incrementally extract text from PDFs (`PDFKit`), images/screenshots (`Vision` OCR), and text/code into SQLite FTS5 + 512-dim `NLEmbedding` vectors.
+
+```bash
+disklens index [path] [--no-ocr] [--max-files N] [--index-db P] [--json]
+```
+
+If `[path]` is omitted, indexes `~/Documents`, `~/Desktop`, and `~/Downloads`.

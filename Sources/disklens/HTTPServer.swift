@@ -20,7 +20,8 @@ public final class LocalHTTPServer: @unchecked Sendable {
     private let hiddenInspector: HiddenSpaceInspector
     private let uninstaller: AppUninstaller
     private let duplicateFinder: DuplicateFinder
-    private let quickFindEngine = QuickFindEngine()
+    private let semanticStore: SemanticIndexStore
+    private let quickFindEngine: QuickFindEngine
 
     private let scanCache = ScanCache()
 
@@ -48,6 +49,9 @@ public final class LocalHTTPServer: @unchecked Sendable {
             libraryDirectory: libraryDir
         )
         self.duplicateFinder = DuplicateFinder()
+        let semStore = SemanticIndexStore()
+        self.semanticStore = semStore
+        self.quickFindEngine = QuickFindEngine(semanticStore: semStore)
     }
 
     public func start() throws -> Never {
@@ -230,6 +234,29 @@ public final class LocalHTTPServer: @unchecked Sendable {
                     options: QuickFindEngine.Options(scopePath: req.scopePath, limit: req.limit ?? 50)
                 )
                 writeJSON(fd: fd, status: "200 OK", data: try encoder.encode(report))
+
+            case ("GET", "/api/index/status"):
+                let stats = semanticStore.stats()
+                writeJSON(fd: fd, status: "200 OK", data: try encoder.encode(stats))
+
+            case ("POST", "/api/index"):
+                struct IndexReq: Codable {
+                    let path: String?
+                    let enableOCR: Bool?
+                    let maxFiles: Int?
+                }
+                let req = body.isEmpty
+                    ? IndexReq(path: nil, enableOCR: nil, maxFiles: nil)
+                    : (try? JSONDecoder().decode(IndexReq.self, from: body)) ?? IndexReq(path: nil, enableOCR: nil, maxFiles: nil)
+                let targetPath = req.path?.isEmpty == false ? req.path! : defaultRoot
+                let progress = await Task.detached { [semanticStore] in
+                    semanticStore.indexDirectory(
+                        rootPath: targetPath,
+                        enableOCR: req.enableOCR ?? true,
+                        maxFiles: req.maxFiles ?? 4000
+                    )
+                }.value
+                writeJSON(fd: fd, status: "200 OK", data: try encoder.encode(progress))
 
             case ("POST", "/api/collector/dry-run"):
                 struct DryRunReq: Codable {

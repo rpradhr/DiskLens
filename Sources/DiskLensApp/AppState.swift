@@ -55,6 +55,11 @@ final class AppState {
     var activeSection: SidebarSection = .spaceMap
     var sizeMode: SizeMode = .physical
     var mapMode: MapMode = .sunburst
+    var theme: AppTheme = AppTheme(rawValue: UserDefaults.standard.string(forKey: "disklens.theme") ?? "") ?? .strata {
+        didSet {
+            UserDefaults.standard.set(theme.rawValue, forKey: "disklens.theme")
+        }
+    }
 
     var zoomPath: String = ""
     var selectedPath: String = ""
@@ -67,6 +72,11 @@ final class AppState {
     var quickFindReport: QuickFindReport?
     var selectedQuickFindPath: String?
     var isSearchingQuickFind: Bool = false
+    var quickFindFocusNonce: Int = 0
+
+    var semanticStats: SemanticIndexStats
+    var semanticProgress: SemanticIndexProgress?
+    var isIndexingSemantic: Bool = false
 
     var diffWindow: String = "7d"
     var diffReport: GrowthDiffReport?
@@ -90,6 +100,7 @@ final class AppState {
     private let historyStore: HistoryStore
     private let collector: CollectorEngine
     private let duplicateFinder: DuplicateFinder
+    private let semanticStore: SemanticIndexStore
     private let quickFindEngine: QuickFindEngine
     private let hiddenInspector: HiddenSpaceInspector
     private let uninstaller: AppUninstaller
@@ -102,7 +113,10 @@ final class AppState {
         self.historyStore = HistoryStore()
         self.collector = CollectorEngine(safetyGuard: SafetyGuard(ruleRegistry: reg), snapshotInspector: hiddenInspector)
         self.duplicateFinder = DuplicateFinder()
-        self.quickFindEngine = QuickFindEngine()
+        let semStore = SemanticIndexStore()
+        self.semanticStore = semStore
+        self.semanticStats = semStore.stats()
+        self.quickFindEngine = QuickFindEngine(semanticStore: semStore)
         self.uninstaller = AppUninstaller()
         self.volumeInfo = hiddenInspector.inspect(volumePath: "/")
     }
@@ -302,6 +316,77 @@ final class AppState {
         scanPath = folderPath
         activeSection = .spaceMap
         Task { await runScan() }
+    }
+
+    func refreshSemanticStats() {
+        semanticStats = semanticStore.stats()
+    }
+
+    func chooseFolderToIndex() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Index Folder"
+        panel.directoryURL = URL(fileURLWithPath: scanPath)
+        if panel.runModal() == .OK, let url = panel.url {
+            Task { await indexSemanticFolder(url.path) }
+        }
+    }
+
+    func indexSemanticFolder(_ folderPath: String? = nil) async {
+        let target = folderPath ?? scanPath
+        guard !target.isEmpty, !isIndexingSemantic else { return }
+        isIndexingSemantic = true
+        semanticProgress = nil
+        let store = self.semanticStore
+        let reportProgress: @Sendable (SemanticIndexProgress) -> Void = { prog in
+            Task { @MainActor [weak self] in
+                self?.semanticProgress = prog
+            }
+        }
+        let progress = await Task.detached(priority: .utility) {
+            store.indexDirectory(rootPath: target, enableOCR: true, maxFiles: 3000, onProgress: reportProgress)
+        }.value
+        semanticProgress = progress
+        semanticStats = semanticStore.stats()
+        isIndexingSemantic = false
+        statusMessage = "Indexed \(progress.indexedFiles) file(s) (\(progress.ocrFiles) OCR, \(progress.skippedUnchanged) unchanged) in \(progress.durationMs) ms."
+        if !quickFindQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            await runQuickFind()
+        }
+    }
+
+    func indexDefaultFolders() async {
+        guard !isIndexingSemantic else { return }
+        isIndexingSemantic = true
+        semanticProgress = nil
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let roots = ["Documents", "Desktop", "Downloads"]
+            .map { "\(home)/\($0)" }
+            .filter { FileManager.default.fileExists(atPath: $0) }
+
+        var totalIndexed = 0
+        var totalOCR = 0
+        let store = self.semanticStore
+        let reportProgress: @Sendable (SemanticIndexProgress) -> Void = { prog in
+            Task { @MainActor [weak self] in
+                self?.semanticProgress = prog
+            }
+        }
+        for root in roots {
+            let prog = await Task.detached(priority: .utility) {
+                store.indexDirectory(rootPath: root, enableOCR: true, maxFiles: 2000, onProgress: reportProgress)
+            }.value
+            totalIndexed += prog.indexedFiles
+            totalOCR += prog.ocrFiles
+        }
+        semanticStats = semanticStore.stats()
+        isIndexingSemantic = false
+        statusMessage = "Semantic index updated: \(totalIndexed) new/updated file(s) (\(totalOCR) OCR). Total indexed: \(semanticStats.indexedFileCount)."
+        if !quickFindQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            await runQuickFind()
+        }
     }
 
     static func formatBytes(_ bytes: Int64) -> String {

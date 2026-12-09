@@ -29,6 +29,10 @@ cp -R dist/DiskLens.app /Applications/
 
 | Shortcut | Action |
 |---|---|
+| `⌥Space` | Toggle floating **Quick Find** launcher globally from any app |
+| `⌘⇧F` | Toggle floating **Quick Find** launcher (`NSPanel`) |
+| `↑` / `↓` / `↵` | Navigate Quick Find results and open selected item |
+| `Esc` | Dismiss floating Quick Find launcher |
 | `⌘O` | Open folder picker (`NSOpenPanel`) |
 | `⌘R` | Rescan current folder |
 | `⌘⇧F` | Toggle floating **Quick Find** launcher (`NSPanel`) |
@@ -39,7 +43,8 @@ cp -R dist/DiskLens.app /Applications/
 
 ## 3. Views & Features
 
-- **Space Map**: Switch between native SwiftUI `Canvas` **Sunburst** (hover readout + click to select / click again to drill down), **Age-Coded Treemap** (`<7d`, `7–30d`, `30–90d`, `>90d`), and **Folder Browser** with native `NSWorkspace` file icons.
+- **Space Map**: Switch between native SwiftUI `Canvas` **Sunburst** (with 5 selectable color themes: Strata, Graphite, Indigo Studio, Amber Signal, Emerald APFS), **Age-Coded Treemap** (`<7d`, `7–30d`, `30–90d`, `>90d`), and **Folder Browser** with native `NSWorkspace` file icons.
+- **Quick Find (`⌥Space` / `⌘⇧F`)**: System-wide floating `NSPanel` and Menu Bar companion that fuses Spotlight `MDQuery`, APFS fast scan, `PDFKit` text extraction, `Vision` OCR on images/scanned PDFs, SQLite FTS5 full-text search, and on-device `NLEmbedding` semantic search — complete with live snippet & thumbnail previews and **Send to Open Dialog**.
 - **Duplicates**: Choose minimum file size (`4 KB` to `100 MB`), inspect SHA-256 duplicate groups, see `Suggested Keep` and `APFS Clone (0 B)` badges, and click **Stage All Redundant** to queue safe copies into Trash.
 - **Smart Categories**: Filter detected developer, AI, container, macOS, and cloud footprints with plain-English explanations.
 - **Growth Diff**: Compare directory growth over `24h`, `7d`, `30d`, or `90d` using local SQLite snapshots.
