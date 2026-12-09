@@ -41,7 +41,8 @@ struct DiskLensApp: App {
                 }
         }
         .defaultSize(width: 1260, height: 820)
-        .windowStyle(.hiddenTitleBar)
+        .windowStyle(.titleBar)
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open Folder…") {

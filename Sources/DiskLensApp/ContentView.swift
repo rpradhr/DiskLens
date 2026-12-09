@@ -117,8 +117,7 @@ private struct ExpressiveIconRail: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            // Room for hiddenTitleBar traffic lights
-            Spacer().frame(height: 30)
+            Spacer().frame(height: 8)
 
             StrataDiscIcon(theme: state.theme, isActive: state.isScanning || state.isIndexingSemantic)
                 .frame(width: 30, height: 30)
@@ -385,8 +384,9 @@ private struct ExpressiveTopBar: View {
                         Text(mode.rawValue).tag(mode)
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 144)
+                .frame(width: 152)
 
                 Button {
                     state.isCollectorPresented = true

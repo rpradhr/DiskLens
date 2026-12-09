@@ -34,6 +34,7 @@ struct DuplicatesView: View {
                         Text(choice.label).tag(choice.bytes)
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .frame(width: 310)
 

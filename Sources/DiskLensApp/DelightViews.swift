@@ -24,6 +24,7 @@ struct ThemeStudioPopover: View {
                         Text(mode.rawValue).tag(mode)
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .frame(width: 190)
                 .onChange(of: state.appearance) { _, _ in

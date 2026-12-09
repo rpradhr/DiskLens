@@ -30,6 +30,7 @@ struct SmartCategoriesView: View {
                         Text(cat.rawValue.capitalized).tag(RuleCategory?.some(cat))
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .frame(width: 440)
             }
@@ -207,6 +208,7 @@ struct GrowthDiffView: View {
                         Text(w).tag(w)
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .frame(width: 240)
                 .onChange(of: state.diffWindow) { _, _ in
@@ -382,6 +384,7 @@ struct AppsOrphansView: View {
                     Text("Installed Apps (\(state.appsReport?.apps.count ?? 0))").tag(0)
                     Text("Orphans (\(state.appsReport?.orphans.count ?? 0))").tag(1)
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .frame(width: 320)
 

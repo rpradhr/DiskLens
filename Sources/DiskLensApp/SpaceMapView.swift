@@ -36,6 +36,7 @@ struct SpaceMapView: View {
                                 Text(mode.rawValue).tag(mode)
                             }
                         }
+                        .labelsHidden()
                         .pickerStyle(.segmented)
                         .frame(width: 240)
                     }
