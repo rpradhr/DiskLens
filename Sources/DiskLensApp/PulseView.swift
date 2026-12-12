@@ -39,6 +39,7 @@ struct PulseView: View {
             }
             .padding(20)
         }
+        .background(state.theme.canvasBackground)
         .task {
             if state.connectedDrives.isEmpty {
                 await state.loadConnectedDrives()
@@ -218,12 +219,12 @@ private struct DriveTelemetryCard: View {
             .padding(16)
             .frame(width: 350, alignment: .leading)
             .background(
-                isSelected ? theme.accentColor.opacity(0.11) : theme.surfaceTint,
+                isSelected ? theme.accentColor.opacity(0.11) : theme.surfaceBackground,
                 in: RoundedRectangle(cornerRadius: 20, style: .continuous)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(isSelected ? theme.accentColor : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.5 : 0.75)
+                    .stroke(isSelected ? theme.accentColor : theme.borderColor, lineWidth: isSelected ? 1.5 : 1.0)
             )
         }
         .buttonStyle(.plain)
@@ -311,7 +312,11 @@ private struct DriveDiagnosticsDrawer: View {
             }
         }
         .padding(14)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(state.theme.borderColor, lineWidth: 1)
+        )
     }
 }
 
@@ -395,7 +400,7 @@ private struct PulseStorageMapCard: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(state.theme.accentColor, in: Capsule())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(state.theme.accentInkColor)
                 }
                 .buttonStyle(.plain)
 
@@ -410,7 +415,11 @@ private struct PulseStorageMapCard: View {
             }
         }
         .padding(22)
-        .background(state.theme.accentColor.opacity(0.085), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(state.theme.borderColor, lineWidth: 1)
+        )
     }
 }
 
@@ -557,7 +566,11 @@ private struct PulseSafeCleanCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(state.theme.reclaimColor.opacity(0.085), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(state.theme.borderColor, lineWidth: 1)
+        )
     }
 }
 
@@ -614,7 +627,11 @@ private struct PulseQuickFindCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(state.theme.secondaryAccent.opacity(0.085), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(state.theme.borderColor, lineWidth: 1)
+        )
     }
 
     private func quickPill(_ title: String, query: String) -> some View {
@@ -680,7 +697,11 @@ private struct PulseDuplicatesCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(state.theme.growthColor.opacity(0.085), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(state.theme.borderColor, lineWidth: 1)
+        )
     }
 }
 
@@ -739,6 +760,10 @@ private struct PulseGrowthAppsCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(state.theme.surfaceTint, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(state.theme.borderColor, lineWidth: 1)
+        )
     }
 }

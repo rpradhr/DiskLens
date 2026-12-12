@@ -2,6 +2,15 @@
 
 All notable changes to **DiskLens** are documented in this file.
 
+## [1.6.0] — 2026-12-12
+
+### Added
+- **Calm 2-Column + Visual Filmstrip UX (`SpaceMapView`, `ContentView`)**: Replaced the cramped 3-column layout with a `244pt` Connected Drives + Workspace sidebar, a spacious Hero Centerpiece (Sunburst + Calm Inspector), and a bottom horizontal Visual Filmstrip with 1-click staging.
+- **7 Curated Light & Dark Themes (`Theme.swift`)**: Added `Kyoto Moss & Warm Stone`, `Google Editorial`, `Swiss True-Black & Signal Vermilion`, `Cosmic Orange`, `Ocean Cobalt`, `Doomsday`, and `Slate` with full surface, border, and contrast tokens.
+
+### Fixed
+- **Consistent Dark & Light Theme Rendering Across macOS**: Bridged `NSWindow` titlebar color and `NSApp.appearance` to the active theme (`WindowThemeBridge`), eliminated stock gray `List` backgrounds (`.scrollContentBackground(.hidden)` + theme surfaces) across Space Map, Quick Find, Duplicates, Smart Categories, Growth Diff, Apps & Orphans, Pulse cards, Collector Sheet, and the floating Quick Find panel, and unified the `disklens.web.app` dark palette.
+
 ## [1.2.0] — 2026-12-09
 
 ### Added

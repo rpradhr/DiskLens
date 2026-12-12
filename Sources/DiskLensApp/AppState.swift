@@ -93,7 +93,7 @@ final class AppState {
     var scanResult: ScanResult?
     var volumeInfo: HiddenSpaceInfo?
 
-    var activeSection: SidebarSection = .overview
+    var activeSection: SidebarSection = .spaceMap
     var sizeMode: SizeMode = .physical
     var mapMode: MapMode = .sunburst
     var theme: AppTheme = AppTheme(persistedRawValue: UserDefaults.standard.string(forKey: "disklens.theme") ?? "") {

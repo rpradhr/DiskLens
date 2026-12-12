@@ -98,10 +98,14 @@ struct SmartCategoriesView: View {
                         }
                     }
                     .padding(.vertical, 6)
+                    .listRowBackground(state.theme.surfaceBackground)
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
+                .background(state.theme.canvasBackground)
             }
         }
+        .background(state.theme.canvasBackground)
     }
 }
 
@@ -277,8 +281,11 @@ struct GrowthDiffView: View {
                                 .disabled(isStaged)
                             }
                             .padding(.vertical, 4)
+                            .listRowBackground(state.theme.surfaceBackground)
                         }
                         .listStyle(.inset)
+                        .scrollContentBackground(.hidden)
+                        .background(state.theme.canvasBackground)
                     }
                 }
             } else {
@@ -286,6 +293,7 @@ struct GrowthDiffView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .background(state.theme.canvasBackground)
     }
 }
 
@@ -470,8 +478,11 @@ struct AppsOrphansView: View {
                                 }
                             }
                             .padding(.vertical, 4)
+                            .listRowBackground(state.theme.surfaceBackground)
                         }
                         .listStyle(.inset)
+                        .scrollContentBackground(.hidden)
+                        .background(state.theme.canvasBackground)
                     }
                 } else if rep.orphans.isEmpty {
                     ContentUnavailableView("No Orphans Found", systemImage: "checkmark.circle", description: Text("No orphaned app caches or support folders detected."))
@@ -526,12 +537,16 @@ struct AppsOrphansView: View {
                                 .disabled(isStaged)
                             }
                             .padding(.vertical, 4)
+                            .listRowBackground(state.theme.surfaceBackground)
                         }
                         .listStyle(.inset)
+                        .scrollContentBackground(.hidden)
+                        .background(state.theme.canvasBackground)
                     }
                 }
             }
         }
+        .background(state.theme.canvasBackground)
     }
 }
 
@@ -598,7 +613,7 @@ private struct TopAppsFootprintChart: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(theme.surfaceTint)
+        .background(theme.sidebarBackground.opacity(0.55))
     }
 }
 
@@ -708,6 +723,7 @@ struct CollectorSheetView: View {
                                 }
                                 .controlSize(.small)
                             }
+                            .listRowBackground(state.theme.surfaceBackground)
                         }
                     }
 
@@ -718,10 +734,13 @@ struct CollectorSheetView: View {
                                     Text(blocked.path).font(.caption.monospaced()).foregroundStyle(.red)
                                     Text(blocked.reason).font(.caption).foregroundStyle(.secondary)
                                 }
+                                .listRowBackground(state.theme.surfaceBackground)
                             }
                         }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .background(state.theme.surfaceBackground)
                 .frame(minHeight: 240)
 
                 HStack {
@@ -754,6 +773,8 @@ struct CollectorSheetView: View {
         }
         .padding(20)
         .frame(width: 720, height: 520)
+        .background(state.theme.canvasBackground)
+        .preferredColorScheme(state.theme.defaultColorScheme)
         .onAppear {
             state.refreshDryRun()
         }

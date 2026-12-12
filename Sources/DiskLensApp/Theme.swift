@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 enum AppAppearance: String, CaseIterable, Identifiable {
     case system = "System"
@@ -17,28 +18,23 @@ enum AppAppearance: String, CaseIterable, Identifiable {
 }
 
 enum ThemeFamily: String, CaseIterable, Identifiable {
-    case apple = "Apple Native 2026"
-    case google = "Google 2026"
-    case editorial = "Editorial Studio"
+    case light = "Light & Editorial"
+    case dark = "Dark & Expressive"
 
     var id: String { rawValue }
 }
 
 enum AppTheme: String, CaseIterable, Identifiable {
-    // Apple Native 2026
-    case liquidGlass = "Liquid Glass"
-    case desertTitanium = "Desert Titanium"
-    case appleIntelligence = "Apple Intelligence"
-    case proMonochrome = "Pro Monochrome"
+    // Light & Editorial
+    case kyotoMoss = "Kyoto Moss & Warm Stone"
+    case googleEditorial = "Google Editorial"
 
-    // Google 2026
-    case materialExpressive = "Material 3 Expressive"
-    case geminiAurora = "Gemini Aurora"
-    case pixelSage = "Pixel Sage"
-
-    // Editorial Studio
-    case nordicPaper = "Nordic Paper"
-    case tokyoSlate = "Tokyo Slate"
+    // Dark & Expressive
+    case swissTrueBlack = "Swiss True-Black & Signal Vermilion"
+    case cosmicOrange = "Cosmic Orange"
+    case oceanCobalt = "Ocean Cobalt"
+    case doomsday = "Doomsday"
+    case slate = "Slate"
 
     var id: String { rawValue }
 
@@ -48,204 +44,285 @@ enum AppTheme: String, CaseIterable, Identifiable {
             return
         }
         switch persistedRawValue {
-        case "Strata": self = .liquidGlass
-        case "Graphite": self = .proMonochrome
-        case "Indigo Studio": self = .geminiAurora
-        case "Amber Signal": self = .desertTitanium
-        case "Emerald APFS": self = .pixelSage
-        default: self = .liquidGlass
+        case "Nordic Paper", "Pixel Sage", "Emerald APFS":
+            self = .kyotoMoss
+        case "Material 3 Expressive", "Liquid Glass", "Strata":
+            self = .googleEditorial
+        case "Desert Titanium", "Amber Signal":
+            self = .cosmicOrange
+        case "Gemini Aurora", "Indigo Studio":
+            self = .oceanCobalt
+        case "Apple Intelligence":
+            self = .swissTrueBlack
+        case "Pro Monochrome", "Tokyo Slate", "Graphite":
+            self = .slate
+        default:
+            self = .kyotoMoss
         }
     }
 
     var family: ThemeFamily {
         switch self {
-        case .liquidGlass, .desertTitanium, .appleIntelligence, .proMonochrome:
-            return .apple
-        case .materialExpressive, .geminiAurora, .pixelSage:
-            return .google
-        case .nordicPaper, .tokyoSlate:
-            return .editorial
+        case .kyotoMoss, .googleEditorial:
+            return .light
+        case .swissTrueBlack, .cosmicOrange, .oceanCobalt, .doomsday, .slate:
+            return .dark
+        }
+    }
+
+    var shortName: String {
+        switch self {
+        case .kyotoMoss: return "Kyoto Moss"
+        case .googleEditorial: return "Google Editorial"
+        case .swissTrueBlack: return "Swiss Vermilion"
+        case .cosmicOrange: return "Cosmic Orange"
+        case .oceanCobalt: return "Ocean Cobalt"
+        case .doomsday: return "Doomsday"
+        case .slate: return "Slate"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .liquidGlass: return "Glacial cobalt & translucent cyan"
-        case .desertTitanium: return "Warm titanium gold & slate"
-        case .appleIntelligence: return "Prism magenta, indigo & coral"
-        case .proMonochrome: return "Anodized graphite precision"
-        case .materialExpressive: return "Google Blue, emerald & marigold"
-        case .geminiAurora: return "Sapphire, cosmic violet & cyan"
-        case .pixelSage: return "Eucalyptus sage & warm sandstone"
-        case .nordicPaper: return "Vermilion, Prussian blue & ochre"
-        case .tokyoSlate: return "Electric cyan, mint & orchid"
+        case .kyotoMoss: return "Warm stone & forest moss"
+        case .googleEditorial: return "Gallery white & Google Blue"
+        case .swissTrueBlack: return "True black & signal vermilion"
+        case .cosmicOrange: return "Deep obsidian & cosmic orange"
+        case .oceanCobalt: return "Pelagic navy & electric cobalt"
+        case .doomsday: return "Armored obsidian & Doom emerald"
+        case .slate: return "Architectural matte slate"
+        }
+    }
+
+    var defaultColorScheme: ColorScheme {
+        switch self {
+        case .kyotoMoss, .googleEditorial:
+            return .light
+        case .swissTrueBlack, .cosmicOrange, .oceanCobalt, .doomsday, .slate:
+            return .dark
+        }
+    }
+
+    var canvasBackground: Color {
+        switch self {
+        case .kyotoMoss: return Color(red: 0xF4 / 255.0, green: 0xF3 / 255.0, blue: 0xEF / 255.0)
+        case .googleEditorial: return Color(red: 0xF8 / 255.0, green: 0xF9 / 255.0, blue: 0xFA / 255.0)
+        case .swissTrueBlack: return Color(red: 0x05 / 255.0, green: 0x05 / 255.0, blue: 0x06 / 255.0)
+        case .cosmicOrange: return Color(red: 0x0C / 255.0, green: 0x0A / 255.0, blue: 0x09 / 255.0)
+        case .oceanCobalt: return Color(red: 0x06 / 255.0, green: 0x10 / 255.0, blue: 0x21 / 255.0)
+        case .doomsday: return Color(red: 0x07 / 255.0, green: 0x0B / 255.0, blue: 0x09 / 255.0)
+        case .slate: return Color(red: 0x14 / 255.0, green: 0x17 / 255.0, blue: 0x1D / 255.0)
+        }
+    }
+
+    var sidebarBackground: Color {
+        switch self {
+        case .kyotoMoss: return Color(red: 0xE9 / 255.0, green: 0xE6 / 255.0, blue: 0xDE / 255.0)
+        case .googleEditorial: return Color(red: 0xEE / 255.0, green: 0xF1 / 255.0, blue: 0xF5 / 255.0)
+        case .swissTrueBlack: return Color(red: 0x1A / 255.0, green: 0x1A / 255.0, blue: 0x1F / 255.0)
+        case .cosmicOrange: return Color(red: 0x24 / 255.0, green: 0x1F / 255.0, blue: 0x1C / 255.0)
+        case .oceanCobalt: return Color(red: 0x13 / 255.0, green: 0x28 / 255.0, blue: 0x4D / 255.0)
+        case .doomsday: return Color(red: 0x16 / 255.0, green: 0x22 / 255.0, blue: 0x1C / 255.0)
+        case .slate: return Color(red: 0x26 / 255.0, green: 0x2D / 255.0, blue: 0x39 / 255.0)
+        }
+    }
+
+    var surfaceBackground: Color {
+        switch self {
+        case .kyotoMoss: return Color(red: 0xFC / 255.0, green: 0xFB / 255.0, blue: 0xF8 / 255.0)
+        case .googleEditorial: return Color(red: 0xFF / 255.0, green: 0xFF / 255.0, blue: 0xFF / 255.0)
+        case .swissTrueBlack: return Color(red: 0x11 / 255.0, green: 0x11 / 255.0, blue: 0x14 / 255.0)
+        case .cosmicOrange: return Color(red: 0x17 / 255.0, green: 0x14 / 255.0, blue: 0x12 / 255.0)
+        case .oceanCobalt: return Color(red: 0x0C / 255.0, green: 0x1B / 255.0, blue: 0x36 / 255.0)
+        case .doomsday: return Color(red: 0x0E / 255.0, green: 0x16 / 255.0, blue: 0x12 / 255.0)
+        case .slate: return Color(red: 0x1D / 255.0, green: 0x22 / 255.0, blue: 0x2B / 255.0)
+        }
+    }
+
+    var borderColor: Color {
+        switch self {
+        case .kyotoMoss: return Color(red: 0x1B / 255.0, green: 0x22 / 255.0, blue: 0x1E / 255.0).opacity(0.11)
+        case .googleEditorial: return Color(red: 0x1F / 255.0, green: 0x1F / 255.0, blue: 0x1F / 255.0).opacity(0.10)
+        case .swissTrueBlack: return Color.white.opacity(0.12)
+        case .cosmicOrange: return Color(red: 1.0, green: 0x8C / 255.0, blue: 0x42 / 255.0).opacity(0.16)
+        case .oceanCobalt: return Color(red: 0x3B / 255.0, green: 0x82 / 255.0, blue: 0xF6 / 255.0).opacity(0.18)
+        case .doomsday: return Color(red: 0x10 / 255.0, green: 0xB9 / 255.0, blue: 0x81 / 255.0).opacity(0.18)
+        case .slate: return Color(red: 0xE2 / 255.0, green: 0xE8 / 255.0, blue: 0xF0 / 255.0).opacity(0.13)
         }
     }
 
     var accentColor: Color {
         switch self {
-        case .liquidGlass: return Color(red: 0.04, green: 0.52, blue: 1.00)
-        case .desertTitanium: return Color(red: 0.77, green: 0.64, blue: 0.49)
-        case .appleIntelligence: return Color(red: 0.85, green: 0.27, blue: 0.94)
-        case .proMonochrome: return Color(red: 0.44, green: 0.48, blue: 0.55)
-        case .materialExpressive: return Color(red: 0.10, green: 0.45, blue: 0.91)
-        case .geminiAurora: return Color(red: 0.26, green: 0.52, blue: 0.96)
-        case .pixelSage: return Color(red: 0.24, green: 0.48, blue: 0.39)
-        case .nordicPaper: return Color(red: 0.86, green: 0.30, blue: 0.24)
-        case .tokyoSlate: return Color(red: 0.02, green: 0.71, blue: 0.83)
+        case .kyotoMoss: return Color(red: 0x1B / 255.0, green: 0x5E / 255.0, blue: 0x4B / 255.0)
+        case .googleEditorial: return Color(red: 0x1A / 255.0, green: 0x73 / 255.0, blue: 0xE8 / 255.0)
+        case .swissTrueBlack: return Color(red: 0xFF / 255.0, green: 0x3B / 255.0, blue: 0x30 / 255.0)
+        case .cosmicOrange: return Color(red: 0xFF / 255.0, green: 0x6B / 255.0, blue: 0x1A / 255.0)
+        case .oceanCobalt: return Color(red: 0x2F / 255.0, green: 0x6B / 255.0, blue: 0xFF / 255.0)
+        case .doomsday: return Color(red: 0x00 / 255.0, green: 0xD2 / 255.0, blue: 0x6A / 255.0)
+        case .slate: return Color(red: 0x94 / 255.0, green: 0xA3 / 255.0, blue: 0xB8 / 255.0)
+        }
+    }
+
+    var accentInkColor: Color {
+        switch self {
+        case .doomsday:
+            return Color(red: 0.02, green: 0.08, blue: 0.05)
+        case .slate:
+            return Color(red: 0.04, green: 0.07, blue: 0.13)
+        case .kyotoMoss, .googleEditorial, .swissTrueBlack, .cosmicOrange, .oceanCobalt:
+            return .white
+        }
+    }
+
+    var reclaimInkColor: Color {
+        switch self {
+        case .kyotoMoss, .googleEditorial:
+            return .white
+        case .swissTrueBlack, .cosmicOrange, .oceanCobalt, .doomsday, .slate:
+            return Color(red: 0.02, green: 0.08, blue: 0.05)
+        }
+    }
+
+    var nsAppearance: NSAppearance? {
+        NSAppearance(named: defaultColorScheme == .dark ? .darkAqua : .aqua)
+    }
+
+    var nsCanvasColor: NSColor {
+        switch self {
+        case .kyotoMoss: return NSColor(srgbRed: 0xF4 / 255.0, green: 0xF3 / 255.0, blue: 0xEF / 255.0, alpha: 1.0)
+        case .googleEditorial: return NSColor(srgbRed: 0xF8 / 255.0, green: 0xF9 / 255.0, blue: 0xFA / 255.0, alpha: 1.0)
+        case .swissTrueBlack: return NSColor(srgbRed: 0x05 / 255.0, green: 0x05 / 255.0, blue: 0x06 / 255.0, alpha: 1.0)
+        case .cosmicOrange: return NSColor(srgbRed: 0x0C / 255.0, green: 0x0A / 255.0, blue: 0x09 / 255.0, alpha: 1.0)
+        case .oceanCobalt: return NSColor(srgbRed: 0x06 / 255.0, green: 0x10 / 255.0, blue: 0x21 / 255.0, alpha: 1.0)
+        case .doomsday: return NSColor(srgbRed: 0x07 / 255.0, green: 0x0B / 255.0, blue: 0x09 / 255.0, alpha: 1.0)
+        case .slate: return NSColor(srgbRed: 0x14 / 255.0, green: 0x17 / 255.0, blue: 0x1D / 255.0, alpha: 1.0)
         }
     }
 
     var secondaryAccent: Color {
         switch self {
-        case .liquidGlass: return Color(red: 0.22, green: 0.78, blue: 0.95)
-        case .desertTitanium: return Color(red: 0.44, green: 0.53, blue: 0.63)
-        case .appleIntelligence: return Color(red: 0.51, green: 0.55, blue: 0.97)
-        case .proMonochrome: return Color(red: 0.62, green: 0.66, blue: 0.72)
-        case .materialExpressive: return Color(red: 0.12, green: 0.56, blue: 0.24)
-        case .geminiAurora: return Color(red: 0.48, green: 0.38, blue: 1.00)
-        case .pixelSage: return Color(red: 0.78, green: 0.49, blue: 0.34)
-        case .nordicPaper: return Color(red: 0.16, green: 0.36, blue: 0.58)
-        case .tokyoSlate: return Color(red: 0.66, green: 0.33, blue: 0.97)
+        case .kyotoMoss: return Color(red: 0.24, green: 0.52, blue: 0.42)
+        case .googleEditorial: return Color(red: 0.09, green: 0.50, blue: 0.22)
+        case .swissTrueBlack: return Color(red: 1.00, green: 0.62, blue: 0.04)
+        case .cosmicOrange: return Color(red: 0.98, green: 0.75, blue: 0.14)
+        case .oceanCobalt: return Color(red: 0.18, green: 0.83, blue: 0.75)
+        case .doomsday: return Color(red: 0.13, green: 0.77, blue: 0.37)
+        case .slate: return Color(red: 0.49, green: 0.59, blue: 0.73)
         }
     }
 
     var surfaceTint: Color {
-        accentColor.opacity(0.065)
+        accentColor.opacity(0.08)
     }
 
     var growthColor: Color {
         switch self {
-        case .liquidGlass: return Color(red: 1.00, green: 0.58, blue: 0.20)
-        case .desertTitanium: return Color(red: 0.84, green: 0.47, blue: 0.25)
-        case .appleIntelligence: return Color(red: 0.98, green: 0.44, blue: 0.52)
-        case .proMonochrome: return Color(red: 0.88, green: 0.52, blue: 0.24)
-        case .materialExpressive: return Color(red: 0.85, green: 0.19, blue: 0.15)
-        case .geminiAurora: return Color(red: 0.95, green: 0.43, blue: 0.52)
-        case .pixelSage: return Color(red: 0.80, green: 0.42, blue: 0.28)
-        case .nordicPaper: return Color(red: 0.86, green: 0.30, blue: 0.24)
-        case .tokyoSlate: return Color(red: 0.96, green: 0.62, blue: 0.04)
+        case .kyotoMoss: return Color(red: 0.85, green: 0.42, blue: 0.26)
+        case .googleEditorial: return Color(red: 0.89, green: 0.45, blue: 0.00)
+        case .swissTrueBlack: return Color(red: 1.00, green: 0.62, blue: 0.04)
+        case .cosmicOrange: return Color(red: 0.98, green: 0.75, blue: 0.14)
+        case .oceanCobalt: return Color(red: 0.96, green: 0.62, blue: 0.04)
+        case .doomsday: return Color(red: 0.94, green: 0.27, blue: 0.27)
+        case .slate: return Color(red: 0.98, green: 0.75, blue: 0.14)
         }
     }
 
     var reclaimColor: Color {
         switch self {
-        case .liquidGlass: return Color(red: 0.18, green: 0.78, blue: 0.66)
-        case .desertTitanium: return Color(red: 0.34, green: 0.68, blue: 0.61)
-        case .appleIntelligence: return Color(red: 0.22, green: 0.74, blue: 0.97)
-        case .proMonochrome: return Color(red: 0.35, green: 0.70, blue: 0.58)
-        case .materialExpressive: return Color(red: 0.12, green: 0.56, blue: 0.24)
-        case .geminiAurora: return Color(red: 0.14, green: 0.76, blue: 0.88)
-        case .pixelSage: return Color(red: 0.24, green: 0.48, blue: 0.39)
-        case .nordicPaper: return Color(red: 0.21, green: 0.55, blue: 0.45)
-        case .tokyoSlate: return Color(red: 0.06, green: 0.73, blue: 0.51)
+        case .kyotoMoss: return Color(red: 0.18, green: 0.49, blue: 0.39)
+        case .googleEditorial: return Color(red: 0.09, green: 0.50, blue: 0.22)
+        case .swissTrueBlack: return Color(red: 0.19, green: 0.82, blue: 0.35)
+        case .cosmicOrange: return Color(red: 0.20, green: 0.83, blue: 0.60)
+        case .oceanCobalt: return Color(red: 0.18, green: 0.83, blue: 0.75)
+        case .doomsday: return Color(red: 0.13, green: 0.77, blue: 0.37)
+        case .slate: return Color(red: 0.29, green: 0.87, blue: 0.50)
         }
     }
 
     var chartPalette: [Color] {
         switch self {
-        case .liquidGlass:
+        case .kyotoMoss:
             return [
-                Color(red: 0.04, green: 0.52, blue: 1.00),
-                Color(red: 0.22, green: 0.78, blue: 0.95),
-                Color(red: 0.37, green: 0.36, blue: 0.90),
-                Color(red: 0.19, green: 0.82, blue: 0.65),
-                Color(red: 0.39, green: 0.82, blue: 1.00),
-                Color(red: 0.75, green: 0.35, blue: 0.95),
-                Color(red: 1.00, green: 0.62, blue: 0.18),
-                Color(red: 1.00, green: 0.42, blue: 0.54)
+                Color(red: 0.11, green: 0.37, blue: 0.29),
+                Color(red: 0.24, green: 0.52, blue: 0.42),
+                Color(red: 0.72, green: 0.48, blue: 0.32),
+                Color(red: 0.85, green: 0.42, blue: 0.26),
+                Color(red: 0.36, green: 0.47, blue: 0.56),
+                Color(red: 0.58, green: 0.64, blue: 0.46),
+                Color(red: 0.76, green: 0.63, blue: 0.42),
+                Color(red: 0.45, green: 0.40, blue: 0.48)
             ]
-        case .desertTitanium:
-            return [
-                Color(red: 0.77, green: 0.64, blue: 0.49),
-                Color(red: 0.58, green: 0.47, blue: 0.36),
-                Color(red: 0.44, green: 0.53, blue: 0.63),
-                Color(red: 0.34, green: 0.68, blue: 0.61),
-                Color(red: 0.84, green: 0.47, blue: 0.25),
-                Color(red: 0.66, green: 0.68, blue: 0.72),
-                Color(red: 0.49, green: 0.43, blue: 0.56),
-                Color(red: 0.82, green: 0.71, blue: 0.56)
-            ]
-        case .appleIntelligence:
-            return [
-                Color(red: 0.85, green: 0.27, blue: 0.94),
-                Color(red: 0.51, green: 0.55, blue: 0.97),
-                Color(red: 0.98, green: 0.44, blue: 0.52),
-                Color(red: 0.22, green: 0.74, blue: 0.97),
-                Color(red: 0.98, green: 0.57, blue: 0.24),
-                Color(red: 0.66, green: 0.33, blue: 0.97),
-                Color(red: 0.20, green: 0.83, blue: 0.60),
-                Color(red: 0.96, green: 0.45, blue: 0.71)
-            ]
-        case .proMonochrome:
-            return [
-                Color(white: 0.32), Color(white: 0.44), Color(white: 0.56),
-                Color(red: 0.36, green: 0.43, blue: 0.51),
-                Color(red: 0.47, green: 0.52, blue: 0.58),
-                Color(white: 0.66),
-                Color(red: 0.29, green: 0.37, blue: 0.45),
-                Color(white: 0.50)
-            ]
-        case .materialExpressive:
+        case .googleEditorial:
             return [
                 Color(red: 0.10, green: 0.45, blue: 0.91),
-                Color(red: 0.12, green: 0.56, blue: 0.24),
-                Color(red: 0.98, green: 0.67, blue: 0.00),
+                Color(red: 0.09, green: 0.50, blue: 0.22),
+                Color(red: 0.89, green: 0.45, blue: 0.00),
                 Color(red: 0.85, green: 0.19, blue: 0.15),
-                Color(red: 0.58, green: 0.20, blue: 0.92),
-                Color(red: 0.01, green: 0.61, blue: 0.90),
-                Color(red: 0.00, green: 0.54, blue: 0.48),
-                Color(red: 0.90, green: 0.32, blue: 0.55)
+                Color(red: 0.51, green: 0.24, blue: 0.88),
+                Color(red: 0.01, green: 0.56, blue: 0.82),
+                Color(red: 0.00, green: 0.52, blue: 0.46),
+                Color(red: 0.82, green: 0.28, blue: 0.51)
             ]
-        case .geminiAurora:
+        case .swissTrueBlack:
             return [
-                Color(red: 0.26, green: 0.52, blue: 0.96),
-                Color(red: 0.48, green: 0.38, blue: 1.00),
-                Color(red: 0.14, green: 0.76, blue: 0.88),
-                Color(red: 0.75, green: 0.52, blue: 0.99),
-                Color(red: 0.20, green: 0.66, blue: 0.55),
-                Color(red: 0.95, green: 0.43, blue: 0.52),
-                Color(red: 0.38, green: 0.45, blue: 0.96),
-                Color(red: 0.18, green: 0.83, blue: 0.75)
+                Color(red: 1.00, green: 0.23, blue: 0.19),
+                Color(red: 0.19, green: 0.82, blue: 0.35),
+                Color(red: 1.00, green: 0.62, blue: 0.04),
+                Color(red: 0.04, green: 0.52, blue: 1.00),
+                Color(red: 0.39, green: 0.82, blue: 1.00),
+                Color(red: 0.75, green: 0.35, blue: 0.95),
+                Color(white: 0.72),
+                Color(red: 1.00, green: 0.22, blue: 0.37)
             ]
-        case .pixelSage:
+        case .cosmicOrange:
             return [
-                Color(red: 0.24, green: 0.48, blue: 0.39),
-                Color(red: 0.78, green: 0.49, blue: 0.34),
-                Color(red: 0.76, green: 0.64, blue: 0.42),
-                Color(red: 0.36, green: 0.56, blue: 0.49),
-                Color(red: 0.42, green: 0.52, blue: 0.62),
-                Color(red: 0.56, green: 0.65, blue: 0.44),
-                Color(red: 0.66, green: 0.46, blue: 0.48),
-                Color(red: 0.30, green: 0.60, blue: 0.54)
-            ]
-        case .nordicPaper:
-            return [
-                Color(red: 0.86, green: 0.30, blue: 0.24),
-                Color(red: 0.16, green: 0.36, blue: 0.58),
-                Color(red: 0.82, green: 0.58, blue: 0.18),
-                Color(red: 0.21, green: 0.55, blue: 0.45),
-                Color(red: 0.46, green: 0.38, blue: 0.56),
-                Color(red: 0.68, green: 0.42, blue: 0.28),
-                Color(red: 0.26, green: 0.52, blue: 0.62),
-                Color(red: 0.52, green: 0.55, blue: 0.48)
-            ]
-        case .tokyoSlate:
-            return [
-                Color(red: 0.02, green: 0.71, blue: 0.83),
-                Color(red: 0.06, green: 0.73, blue: 0.51),
+                Color(red: 1.00, green: 0.42, blue: 0.10),
+                Color(red: 0.98, green: 0.75, blue: 0.14),
+                Color(red: 0.20, green: 0.83, blue: 0.60),
+                Color(red: 0.96, green: 0.45, blue: 0.71),
+                Color(red: 0.38, green: 0.65, blue: 0.98),
+                Color(red: 0.98, green: 0.57, blue: 0.24),
                 Color(red: 0.66, green: 0.33, blue: 0.97),
+                Color(red: 0.78, green: 0.68, blue: 0.58)
+            ]
+        case .oceanCobalt:
+            return [
+                Color(red: 0.18, green: 0.42, blue: 1.00),
+                Color(red: 0.18, green: 0.83, blue: 0.75),
+                Color(red: 0.38, green: 0.65, blue: 0.98),
                 Color(red: 0.96, green: 0.62, blue: 0.04),
-                Color(red: 0.23, green: 0.51, blue: 0.96),
-                Color(red: 0.93, green: 0.28, blue: 0.60),
-                Color(red: 0.08, green: 0.72, blue: 0.65),
-                Color(red: 0.51, green: 0.55, blue: 0.97)
+                Color(red: 0.51, green: 0.55, blue: 0.97),
+                Color(red: 0.02, green: 0.71, blue: 0.83),
+                Color(red: 0.75, green: 0.52, blue: 0.99),
+                Color(red: 0.56, green: 0.66, blue: 0.83)
+            ]
+        case .doomsday:
+            return [
+                Color(red: 0.00, green: 0.82, blue: 0.42),
+                Color(red: 0.13, green: 0.77, blue: 0.37),
+                Color(red: 0.06, green: 0.73, blue: 0.51),
+                Color(red: 0.94, green: 0.27, blue: 0.27),
+                Color(red: 0.98, green: 0.75, blue: 0.14),
+                Color(red: 0.22, green: 0.74, blue: 0.97),
+                Color(red: 0.52, green: 0.62, blue: 0.56),
+                Color(red: 0.64, green: 0.90, blue: 0.21)
+            ]
+        case .slate:
+            return [
+                Color(red: 0.58, green: 0.64, blue: 0.72),
+                Color(red: 0.29, green: 0.87, blue: 0.50),
+                Color(red: 0.38, green: 0.65, blue: 0.98),
+                Color(red: 0.98, green: 0.75, blue: 0.14),
+                Color(red: 0.79, green: 0.84, blue: 0.88),
+                Color(red: 0.49, green: 0.59, blue: 0.73),
+                Color(red: 0.66, green: 0.55, blue: 0.98),
+                Color(red: 0.40, green: 0.46, blue: 0.54)
             ]
         }
     }
 
     var previewSwatches: [Color] {
-        Array(chartPalette.prefix(4))
+        [canvasBackground, surfaceBackground, accentColor, reclaimColor]
     }
 
     var accentGradient: LinearGradient {

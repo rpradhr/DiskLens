@@ -80,7 +80,7 @@ struct DuplicatesView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(Color.secondary.opacity(0.06))
+                    .background(state.theme.sidebarBackground.opacity(0.6))
 
                     Divider()
 
@@ -185,12 +185,15 @@ struct DuplicatesView: View {
                                         }
                                     }
                                     .padding(6)
-                                    .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                                    .background(state.theme.sidebarBackground.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
                                 }
                             }
                             .padding(.vertical, 6)
+                            .listRowBackground(state.theme.surfaceBackground)
                         }
                         .listStyle(.inset)
+                        .scrollContentBackground(.hidden)
+                        .background(state.theme.canvasBackground)
                         }
                     }
                 }
@@ -202,6 +205,7 @@ struct DuplicatesView: View {
                 )
             }
         }
+        .background(state.theme.canvasBackground)
     }
 
     private func stageAllRedundant(_ report: DuplicateScanReport) {

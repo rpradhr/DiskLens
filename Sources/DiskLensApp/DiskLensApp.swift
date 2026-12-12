@@ -33,7 +33,13 @@ struct DiskLensApp: App {
             ContentView(state: appState)
                 .frame(minWidth: 1020, minHeight: 680)
                 .tint(appState.theme.accentColor)
-                .preferredColorScheme(appState.appearance.colorScheme)
+                .preferredColorScheme(appState.theme.defaultColorScheme)
+                .onAppear {
+                    NSApp.appearance = appState.theme.nsAppearance
+                }
+                .onChange(of: appState.theme) { _, newTheme in
+                    NSApp.appearance = newTheme.nsAppearance
+                }
                 .task {
                     GlobalHotKeyManager.shared.registerOptionSpace {
                         QuickFindPanelController.shared.toggle(state: appState)
@@ -84,12 +90,6 @@ struct DiskLensApp: App {
             }
 
             CommandMenu("Theme") {
-                Picker("Appearance", selection: $appState.appearance) {
-                    ForEach(AppAppearance.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                Divider()
                 ForEach(ThemeFamily.allCases) { family in
                     Section(family.rawValue) {
                         ForEach(AppTheme.allCases.filter { $0.family == family }) { theme in

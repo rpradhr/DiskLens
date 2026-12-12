@@ -10,19 +10,139 @@
 
   // Synthetic generic sample data (zero personal paths)
   const folders = [
-    { name: 'Developer', path: '~/Library/Developer', size: '64.2 GB', pct: 0.35, colorVar: '--wb-accent', note: 'Xcode DerivedData, Simulators' },
-    { name: 'Movies & Renders', path: '~/Movies', size: '48.8 GB', pct: 0.26, colorVar: '--wb-secondary', note: '4K ProRes exports, project media' },
-    { name: 'Local AI Models', path: '~/.ollama/models', size: '34.5 GB', pct: 0.19, colorVar: '--wb-reclaim', note: 'Quantized weights, safe to prune' },
-    { name: 'Documents', path: '~/Documents', size: '21.7 GB', pct: 0.12, colorVar: '--wb-waste', note: 'Indexed by PDFKit and NLEmbedding' },
-    { name: 'Downloads', path: '~/Downloads', size: '15.4 GB', pct: 0.08, colorVar: '--wb-accent', note: 'Installers, archives, receipts' }
+    {
+      name: 'Developer',
+      path: '~/Library/Developer',
+      physicalGb: 64.2,
+      logicalGb: 68.7,
+      pct: 0.35,
+      colorVar: '--wb-accent',
+      kind: 'Folder · 42,180 items',
+      safeLabel: 'Safe caches inside',
+      analogy: '≈ 3 hrs of 4K ProRes',
+      note: 'Xcode DerivedData, CoreSimulator runtimes, and local build artifacts.',
+      staged: false
+    },
+    {
+      name: 'Movies & Renders',
+      path: '~/Movies',
+      physicalGb: 48.8,
+      logicalGb: 51.4,
+      pct: 0.26,
+      colorVar: '--wb-secondary',
+      kind: 'Folder · 1,240 items',
+      safeLabel: 'Review media',
+      analogy: '≈ 2.3 hrs of 4K ProRes',
+      note: '4K ProRes exports and intermediate render caches.',
+      staged: false
+    },
+    {
+      name: 'Local AI Models',
+      path: '~/.ollama/models',
+      physicalGb: 34.5,
+      logicalGb: 34.5,
+      pct: 0.19,
+      colorVar: '--wb-reclaim',
+      kind: 'AI Weights · 14 items',
+      safeLabel: 'Regenerable weights',
+      analogy: '≈ 9,800 iPhone photos',
+      note: 'Quantized local model weights; re-pull anytime from registry.',
+      staged: true
+    },
+    {
+      name: 'Documents',
+      path: '~/Documents',
+      physicalGb: 21.7,
+      logicalGb: 23.1,
+      pct: 0.12,
+      colorVar: '--wb-waste',
+      kind: 'Folder · 8,420 items',
+      safeLabel: 'Keep personal docs',
+      analogy: '≈ 6,200 iPhone photos',
+      note: 'Indexed locally by PDFKit, Vision OCR, and NLEmbedding.',
+      staged: false
+    },
+    {
+      name: 'Downloads',
+      path: '~/Downloads',
+      physicalGb: 15.4,
+      logicalGb: 16.0,
+      pct: 0.08,
+      colorVar: '--wb-accent',
+      kind: 'Installers · 186 items',
+      safeLabel: 'Safe to purge',
+      analogy: '≈ 4,400 iPhone photos',
+      note: 'Old .dmg installers, archives, and temporary exports.',
+      staged: true
+    }
+  ];
+
+  const drives = [
+    {
+      name: 'Macintosh HD',
+      meta: 'APPLE SSD AP1024Z · Apple Fabric · APFS',
+      health: '96/100',
+      usedPct: 58,
+      purgePct: 6,
+      freeText: '312.4 GB free',
+      totalText: '1 TB',
+      badge: 'SMART Verified · TRIM On',
+      detail: 'Node: /dev/disk3s1s1 · Block: 4096 B · SMART: Verified · TRIM: On · FileVault: On · Healthy 31% headroom'
+    },
+    {
+      name: 'Studio NVMe 2TB',
+      meta: 'Thunderbolt 4 SSD · APFS (Case-sensitive)',
+      health: '99/100',
+      usedPct: 34,
+      purgePct: 2,
+      freeText: '1.28 TB free',
+      totalText: '2 TB',
+      badge: 'SMART Verified · Thunderbolt 4',
+      detail: 'Node: /dev/disk5s1 · Block: 4096 B · SMART: Verified · TRIM: On · External Thunderbolt · 64% headroom'
+    }
   ];
 
   const sunburst = document.getElementById('wb-sunburst');
-  const bentoMiniSvg = document.getElementById('bento-mini-svg');
-  const folderList = document.getElementById('wb-folder-list');
+  const inspectorEl = document.getElementById('wb-inspector');
+  const filmstripEl = document.getElementById('wb-filmstrip');
   const centerSize = document.getElementById('wb-center-size');
   const centerName = document.getElementById('wb-center-name');
+  const crumbDrive = document.getElementById('wb-crumb-drive');
+  const crumbFolder = document.getElementById('wb-crumb-folder');
+  const spaceHealthBadge = document.getElementById('wb-space-health');
+  const collectorText = document.getElementById('wb-collector-text');
+  const sidebarDrivesEl = document.getElementById('wb-sidebar-drives');
+  const drivesStrip = document.getElementById('wb-drives-strip');
+  const driveDetail = document.getElementById('wb-drive-detail');
+
   let selectedFolderIndex = 0;
+  let selectedDriveIdx = 0;
+  let sizeMode = 'physical';
+
+  function formatGb(folder) {
+    const val = sizeMode === 'logical' ? folder.logicalGb : folder.physicalGb;
+    return `${val.toFixed(1)} GB`;
+  }
+
+  function updateCollectorPill() {
+    if (!collectorText) return;
+    const staged = folders.filter((f) => f.staged);
+    if (staged.length === 0) {
+      collectorText.textContent = 'Collector (0)';
+      return;
+    }
+    const total = staged.reduce((acc, f) => acc + (sizeMode === 'logical' ? f.logicalGb : f.physicalGb), 0);
+    collectorText.textContent = `Reclaim ${total.toFixed(1)} GB (${staged.length})`;
+  }
+
+  function toggleStage(idx) {
+    const f = folders[idx];
+    if (!f) return;
+    f.staged = !f.staged;
+    selectedFolderIndex = idx;
+    updateCollectorPill();
+    renderSpaceMap();
+  }
 
   function polarToCartesian(cx, cy, r, angleRad) {
     return {
@@ -46,25 +166,9 @@
     ].join(' ');
   }
 
-  function renderBentoMiniSunburst() {
-    if (!bentoMiniSvg) return;
-    bentoMiniSvg.innerHTML = '';
-    let cursor = -Math.PI / 2;
-    folders.forEach((f, idx) => {
-      const span = f.pct * Math.PI * 2;
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', describeArc(100, 100, 48, 92, cursor + 0.02, cursor + span - 0.02));
-      path.setAttribute('fill', `var(${f.colorVar})`);
-      path.setAttribute('fill-opacity', idx === 0 ? '0.96' : '0.74');
-      bentoMiniSvg.appendChild(path);
-      cursor += span;
-    });
-  }
-
   function renderSpaceMap() {
-    if (!sunburst || !folderList) return;
+    if (!sunburst) return;
     sunburst.innerHTML = '';
-    folderList.innerHTML = '';
 
     let cursor = -Math.PI / 2;
     folders.forEach((f, idx) => {
@@ -89,37 +193,165 @@
       sunburst.appendChild(subPath);
 
       cursor += span;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wb-folder-row';
-      btn.setAttribute('role', 'radio');
-      btn.setAttribute('aria-checked', String(isSelected));
-      btn.innerHTML = `
-        <span class="wb-dot" style="background: var(${f.colorVar})"></span>
-        <span class="wb-folder-meta">
-          <strong>${f.name}</strong>
-          <span>${f.path} · ${f.note}</span>
-        </span>
-        <span class="wb-folder-size">${f.size}</span>
-      `;
-      btn.addEventListener('click', () => {
-        pauseTour();
-        selectFolder(idx);
-      });
-      folderList.appendChild(btn);
     });
 
     const active = folders[selectedFolderIndex];
     if (centerSize && centerName && active) {
-      centerSize.textContent = active.size;
+      centerSize.textContent = formatGb(active);
       centerName.textContent = active.name;
+    }
+    if (crumbFolder && active) {
+      crumbFolder.textContent = active.name;
+    }
+
+    if (inspectorEl && active) {
+      inspectorEl.innerHTML = `
+        <div class="wb-ins-badges">
+          <span class="wb-ins-kind">${active.kind}</span>
+          <span class="wb-ins-safe">${active.safeLabel}</span>
+        </div>
+        <div class="wb-ins-title">${active.name}</div>
+        <div class="wb-ins-path">${active.path}</div>
+        <div class="wb-ins-metrics">
+          <span class="wb-ins-size">${formatGb(active)}</span>
+          <span class="wb-ins-analogy">${active.analogy} (${sizeMode === 'logical' ? 'Logical' : 'Physical'})</span>
+        </div>
+        <div class="wb-ins-note">${active.note}</div>
+        <div class="wb-ins-actions">
+          <button type="button" class="wb-stage-primary ${active.staged ? 'is-staged' : ''}" id="wb-ins-stage-btn">
+            ${active.staged ? '✓ Staged in Collector' : 'Stage for Trash'}
+          </button>
+        </div>
+      `;
+      const insBtn = document.getElementById('wb-ins-stage-btn');
+      if (insBtn) {
+        insBtn.addEventListener('click', () => {
+          pauseTour();
+          toggleStage(selectedFolderIndex);
+        });
+      }
+    }
+
+    if (filmstripEl) {
+      filmstripEl.innerHTML = '';
+      folders.forEach((f, idx) => {
+        const isSel = idx === selectedFolderIndex;
+        const card = document.createElement('div');
+        card.className = 'wb-film-card';
+        card.setAttribute('role', 'radio');
+        card.setAttribute('aria-checked', String(isSel));
+        card.tabIndex = 0;
+        card.innerHTML = `
+          <div class="wb-film-thumb">
+            <span class="wb-dot" style="background: var(${f.colorVar})"></span>
+            <span>${Math.round(f.pct * 100)}%</span>
+          </div>
+          <div class="wb-film-title">${f.name}</div>
+          <div class="wb-film-sub">${formatGb(f)} · ${f.path}</div>
+          <button type="button" class="wb-film-stage-btn ${f.staged ? 'is-staged' : ''}">
+            ${f.staged ? '✓ Staged' : '+ Stage'}
+          </button>
+        `;
+        card.addEventListener('click', () => {
+          pauseTour();
+          selectFolder(idx);
+        });
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            pauseTour();
+            selectFolder(idx);
+          }
+        });
+        const stageBtn = card.querySelector('.wb-film-stage-btn');
+        if (stageBtn) {
+          stageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pauseTour();
+            toggleStage(idx);
+          });
+        }
+        filmstripEl.appendChild(card);
+      });
     }
   }
 
   function selectFolder(idx) {
     selectedFolderIndex = idx;
     renderSpaceMap();
+  }
+
+  function renderDrives() {
+    const activeDrive = drives[selectedDriveIdx];
+    if (crumbDrive && activeDrive) crumbDrive.textContent = activeDrive.name;
+    if (spaceHealthBadge && activeDrive) spaceHealthBadge.textContent = activeDrive.badge;
+
+    if (sidebarDrivesEl) {
+      sidebarDrivesEl.innerHTML = '';
+      drives.forEach((d, idx) => {
+        const isSel = idx === selectedDriveIdx;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wb-drive-mini';
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(isSel));
+        btn.innerHTML = `
+          <div class="wb-drive-mini-top">
+            <span>${d.name}</span>
+            <span class="wb-drive-mini-score">${d.health}</span>
+          </div>
+          <div class="wb-drive-mini-bar" aria-hidden="true">
+            <div class="wb-drive-mini-fill" style="width:${d.usedPct}%"></div>
+          </div>
+          <div class="wb-drive-mini-sub">
+            <span>${d.freeText}</span>
+            <span>${d.totalText}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          pauseTour();
+          selectedDriveIdx = idx;
+          renderDrives();
+        });
+        sidebarDrivesEl.appendChild(btn);
+      });
+    }
+
+    if (drivesStrip && driveDetail) {
+      drivesStrip.innerHTML = '';
+      drives.forEach((d, idx) => {
+        const isSel = idx === selectedDriveIdx;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'drive-card';
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(isSel));
+        btn.innerHTML = `
+          <div class="drive-card-top">
+            <div class="drive-card-title">
+              <strong>${d.name}</strong>
+              <span>${d.meta}</span>
+            </div>
+            <span class="drive-health-pill">${d.health}</span>
+          </div>
+          <div class="drive-meter" aria-hidden="true">
+            <span class="drive-meter-used" style="width:${d.usedPct}%"></span>
+            <span class="drive-meter-purge" style="width:${d.purgePct}%"></span>
+          </div>
+          <div class="drive-card-top">
+            <span>${d.freeText} of ${d.totalText}</span>
+            <span>${d.usedPct + d.purgePct}% allocated</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          pauseTour();
+          selectedDriveIdx = idx;
+          renderDrives();
+        });
+        drivesStrip.appendChild(btn);
+      });
+      driveDetail.innerHTML = `<strong>${activeDrive.name} diagnostics</strong><span>${activeDrive.detail}</span>`;
+    }
   }
 
   // Quick Find sample items
@@ -263,7 +495,18 @@
     });
   });
 
-  // Theme switcher in workbench
+  // Physical / Logical size mode toggle
+  document.querySelectorAll('[data-wb-size-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      pauseTour();
+      sizeMode = btn.getAttribute('data-wb-size-mode') || 'physical';
+      document.querySelectorAll('[data-wb-size-mode]').forEach((b) => b.setAttribute('aria-checked', String(b === btn)));
+      updateCollectorPill();
+      renderSpaceMap();
+    });
+  });
+
+  // Theme switcher in workbench (7 curated themes)
   const workbench = document.getElementById('workbench');
   const themeSelect = document.getElementById('wb-theme-select');
   if (workbench && themeSelect) {
@@ -273,26 +516,36 @@
     });
   }
 
-  // Looping Pauseable Product-in-Action Demo Tour
+  // Scrollability fade fallback for horizontal filmstrip when scroll-driven animations aren't supported
+  if (filmstripEl && !CSS.supports('animation-timeline', 'scroll()')) {
+    const first = filmstripEl.firstElementChild;
+    const last = filmstripEl.lastElementChild;
+    if (first && last && 'IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        for (const { target, intersectionRatio } of entries) {
+          if (target === first) filmstripEl.classList.toggle('more-start', intersectionRatio < 1);
+          if (target === last) filmstripEl.classList.toggle('more-end', intersectionRatio < 1);
+        }
+      }, { root: filmstripEl, threshold: 1, rootMargin: '1px' });
+      observer.observe(first);
+      observer.observe(last);
+    }
+  }
+
+  // Looping Pauseable Product-in-Action Demo Tour (starts on UX 4 Space Map)
   const tourToggleBtn = document.getElementById('tour-toggle-btn');
   const tourProgressFill = document.getElementById('tour-progress-fill');
-  const bentoDemoQuery = document.getElementById('bento-demo-query');
   const bentoCards = document.querySelectorAll('.bento-card');
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const tourScenes = [
     {
-      tab: 'bento',
-      onEnter: () => {
-        if (bentoDemoQuery) bentoDemoQuery.textContent = 'Search files, OCR screenshots, PDFs, or ~concepts';
-        bentoCards.forEach((c, i) => c.classList.toggle('is-spotlight', i === 0));
-      }
+      tab: 'space-map',
+      onEnter: () => selectFolder(0)
     },
     {
       tab: 'space-map',
-      onEnter: () => {
-        selectFolder(0);
-      }
+      onEnter: () => selectFolder(2)
     },
     {
       tab: 'quick-find',
@@ -304,6 +557,10 @@
     {
       tab: 'duplicates',
       onEnter: () => {}
+    },
+    {
+      tab: 'pulse',
+      onEnter: () => bentoCards.forEach((c, i) => c.classList.toggle('is-spotlight', i === 0))
     }
   ];
 
@@ -311,7 +568,6 @@
   let sceneIndex = 0;
   let sceneElapsedMs = 0;
   const sceneDurationMs = 3600;
-  let tourTimer = null;
 
   function applyScene(idx) {
     const scene = tourScenes[idx];
@@ -343,16 +599,13 @@
 
   if (tourToggleBtn) {
     tourToggleBtn.addEventListener('click', () => {
-      if (tourRunning) {
-        pauseTour();
-      } else {
-        startTour();
-      }
+      if (tourRunning) pauseTour();
+      else startTour();
     });
     updateTourButton();
   }
 
-  tourTimer = window.setInterval(() => {
+  window.setInterval(() => {
     if (!tourRunning) return;
     sceneElapsedMs += 100;
     if (tourProgressFill) {
@@ -403,76 +656,12 @@
     });
   });
 
-  // Connected Drives & Hardware Health sample data (synthetic, zero serials)
-  const drives = [
-    {
-      name: 'Macintosh HD',
-      meta: 'APPLE SSD AP1024Z · Apple Fabric · APFS',
-      health: 'Healthy · 96/100',
-      usedPct: 58,
-      purgePct: 6,
-      freeText: '312.4 GB free of 1 TB',
-      detail: 'Node: /dev/disk3s1s1 · Block: 4096 B · SMART: Verified · TRIM: On · FileVault: On · Healthy 31% headroom'
-    },
-    {
-      name: 'Studio NVMe 2TB',
-      meta: 'Thunderbolt 4 SSD · APFS (Case-sensitive)',
-      health: 'Healthy · 99/100',
-      usedPct: 34,
-      purgePct: 2,
-      freeText: '1.28 TB free of 2 TB',
-      detail: 'Node: /dev/disk5s1 · Block: 4096 B · SMART: Verified · TRIM: On · External Thunderbolt · 64% headroom'
-    }
-  ];
-
-  const drivesStrip = document.getElementById('wb-drives-strip');
-  const driveDetail = document.getElementById('wb-drive-detail');
-  let selectedDriveIdx = 0;
-
-  function renderDrives() {
-    if (!drivesStrip || !driveDetail) return;
-    drivesStrip.innerHTML = '';
-    drives.forEach((d, idx) => {
-      const isSel = idx === selectedDriveIdx;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'drive-card';
-      btn.setAttribute('role', 'radio');
-      btn.setAttribute('aria-checked', String(isSel));
-      btn.innerHTML = `
-        <div class="drive-card-top">
-          <div class="drive-card-title">
-            <strong>${d.name}</strong>
-            <span>${d.meta}</span>
-          </div>
-          <span class="drive-health-pill">${d.health}</span>
-        </div>
-        <div class="drive-meter" aria-hidden="true">
-          <span class="drive-meter-used" style="width:${d.usedPct}%"></span>
-          <span class="drive-meter-purge" style="width:${d.purgePct}%"></span>
-        </div>
-        <div class="drive-card-top">
-          <span>${d.freeText}</span>
-          <span>${d.usedPct + d.purgePct}% allocated</span>
-        </div>
-      `;
-      btn.addEventListener('click', () => {
-        pauseTour();
-        selectedDriveIdx = idx;
-        renderDrives();
-      });
-      drivesStrip.appendChild(btn);
-    });
-    const active = drives[selectedDriveIdx];
-    driveDetail.innerHTML = `<strong>${active.name} diagnostics</strong><span>${active.detail}</span>`;
-  }
-
   // Copy SHA-256 command
   const copyBtn = document.getElementById('copy-sha-btn');
   if (copyBtn) {
     copyBtn.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText('shasum -a 256 DiskLens-1.5.0.dmg');
+        await navigator.clipboard.writeText('shasum -a 256 DiskLens-1.6.0.dmg');
         copyBtn.textContent = 'Copied';
         setTimeout(() => {
           copyBtn.textContent = 'Copy command';
@@ -483,8 +672,8 @@
     });
   }
 
+  updateCollectorPill();
   renderDrives();
-  renderBentoMiniSunburst();
   renderSpaceMap();
   renderQuickFind('all');
 })();

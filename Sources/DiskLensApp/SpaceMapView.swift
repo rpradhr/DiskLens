@@ -7,110 +7,154 @@ struct SpaceMapView: View {
 
     var body: some View {
         if let zoomed = state.zoomedNode, let selected = state.selectedNode {
-            HSplitView {
-                VStack(alignment: .leading, spacing: 0) {
-                    // Header + Breadcrumbs
-                    HStack {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 4) {
-                                ForEach(Array(state.breadcrumbs.enumerated()), id: \.element.path) { idx, crumb in
-                                    if idx > 0 {
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Button(crumb.name) {
-                                        state.zoomPath = crumb.path
-                                        state.selectedPath = crumb.path
-                                    }
-                                    .buttonStyle(.link)
-                                    .font(.callout.weight(idx == state.breadcrumbs.count - 1 ? .semibold : .regular))
+            VStack(alignment: .leading, spacing: 14) {
+                // Header + Breadcrumbs + Map Mode
+                HStack(spacing: 12) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(state.breadcrumbs.enumerated()), id: \.element.path) { idx, crumb in
+                                if idx > 0 {
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                 }
+                                Button {
+                                    state.zoomPath = crumb.path
+                                    state.selectedPath = crumb.path
+                                    Haptics.tap()
+                                } label: {
+                                    Text(crumb.name)
+                                        .font(.callout.weight(idx == state.breadcrumbs.count - 1 ? .semibold : .medium))
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            idx == state.breadcrumbs.count - 1
+                                                ? state.theme.accentColor.opacity(0.14)
+                                                : state.theme.surfaceBackground,
+                                            in: Capsule()
+                                        )
+                                        .overlay(
+                                            Capsule()
+                                                .stroke(state.theme.borderColor, lineWidth: idx == state.breadcrumbs.count - 1 ? 0 : 0.8)
+                                        )
+                                        .foregroundStyle(idx == state.breadcrumbs.count - 1 ? state.theme.accentColor : .primary)
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
+                    }
 
-                        Spacer()
+                    Spacer(minLength: 8)
 
-                        Picker("Map Mode", selection: $state.mapMode) {
-                            ForEach(MapMode.allCases) { mode in
-                                Text(mode.rawValue).tag(mode)
-                            }
+                    Picker("Map Mode", selection: $state.mapMode) {
+                        ForEach(MapMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(width: 240)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 240)
+                    .fixedSize()
+                }
 
-                    Divider()
+                if let rootNode = state.scanResult?.rootNode,
+                   !state.filterQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let matches = AppState.searchNodes(in: rootNode, query: state.filterQuery, limit: 25)
+                    SpaceMapSearchResultsStrip(matches: matches, state: state)
+                }
 
-                    if let rootNode = state.scanResult?.rootNode,
-                       !state.filterQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        let matches = AppState.searchNodes(in: rootNode, query: state.filterQuery, limit: 25)
-                        SpaceMapSearchResultsStrip(matches: matches, state: state)
-                        Divider()
-                    }
-
+                // Hero Centerpiece Card (Calm 2-Column Architecture — zero 3rd-column squeeze)
+                VStack(spacing: 0) {
                     switch state.mapMode {
                     case .sunburst:
                         let crumbs = state.breadcrumbs
-                        NativeSunburstView(
-                            root: zoomed,
-                            sizeMode: state.sizeMode,
-                            selectedPath: selected.path,
-                            palette: state.theme.chartPalette,
-                            canGoUp: crumbs.count > 1,
-                            onGoUp: {
-                                if crumbs.count >= 2 {
-                                    let parent = crumbs[crumbs.count - 2]
-                                    state.zoomPath = parent.path
-                                    state.selectedPath = parent.path
-                                    Haptics.tap()
+                        HStack(spacing: 24) {
+                            NativeSunburstView(
+                                root: zoomed,
+                                sizeMode: state.sizeMode,
+                                selectedPath: selected.path,
+                                palette: state.theme.chartPalette,
+                                surfaceBackground: state.theme.surfaceBackground,
+                                canGoUp: crumbs.count > 1,
+                                onGoUp: {
+                                    if crumbs.count >= 2 {
+                                        let parent = crumbs[crumbs.count - 2]
+                                        state.zoomPath = parent.path
+                                        state.selectedPath = parent.path
+                                        Haptics.tap()
+                                    }
+                                },
+                                onSelect: { state.selectedPath = $0.path },
+                                onDrillDown: { node in
+                                    state.selectedPath = node.path
+                                    if node.isDirectory && !node.children.isEmpty {
+                                        state.zoomPath = node.path
+                                        Haptics.tap()
+                                    }
                                 }
-                            },
-                            onSelect: { state.selectedPath = $0.path },
-                            onDrillDown: { node in
-                                state.selectedPath = node.path
-                                if node.isDirectory && !node.children.isEmpty {
-                                    state.zoomPath = node.path
-                                    Haptics.tap()
-                                }
-                            }
-                        )
+                            )
+                            .frame(minWidth: 280, idealWidth: 330, maxWidth: 360, minHeight: 270)
+
+                            CalmCenterpieceInspector(node: selected, zoomedRoot: zoomed, state: state)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(22)
+
                     case .treemap:
-                        NativeTreemapView(
-                            root: zoomed,
-                            sizeMode: state.sizeMode,
-                            selectedPath: selected.path,
-                            onSelect: { state.selectedPath = $0.path },
-                            onDrillDown: { node in
-                                state.selectedPath = node.path
-                                if node.isDirectory && !node.children.isEmpty {
-                                    state.zoomPath = node.path
+                        VStack(spacing: 0) {
+                            NativeTreemapView(
+                                root: zoomed,
+                                sizeMode: state.sizeMode,
+                                selectedPath: selected.path,
+                                surfaceBackground: state.theme.surfaceBackground,
+                                onSelect: { state.selectedPath = $0.path },
+                                onDrillDown: { node in
+                                    state.selectedPath = node.path
+                                    if node.isDirectory && !node.children.isEmpty {
+                                        state.zoomPath = node.path
+                                    }
                                 }
-                            }
-                        )
+                            )
+                            .frame(minHeight: 250)
+
+                            Divider()
+                            CompactSelectionActionBar(node: selected, state: state)
+                        }
+
                     case .browser:
-                        NativeFolderListView(
-                            root: zoomed,
-                            sizeMode: state.sizeMode,
-                            selectedPath: selected.path,
-                            onSelect: { state.selectedPath = $0.path },
-                            onDrillDown: { node in
-                                state.selectedPath = node.path
-                                if node.isDirectory && !node.children.isEmpty {
-                                    state.zoomPath = node.path
+                        VStack(spacing: 0) {
+                            NativeFolderListView(
+                                root: zoomed,
+                                sizeMode: state.sizeMode,
+                                selectedPath: selected.path,
+                                theme: state.theme,
+                                onSelect: { state.selectedPath = $0.path },
+                                onDrillDown: { node in
+                                    state.selectedPath = node.path
+                                    if node.isDirectory && !node.children.isEmpty {
+                                        state.zoomPath = node.path
+                                    }
                                 }
-                            }
-                        )
+                            )
+                            .frame(minHeight: 250)
+
+                            Divider()
+                            CompactSelectionActionBar(node: selected, state: state)
+                        }
                     }
                 }
-                .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(state.theme.borderColor, lineWidth: 1)
+                )
 
-                InspectorSidebar(node: selected, state: state)
-                    .frame(minWidth: 280, idealWidth: 320, maxWidth: 380)
+                // Bottom Visual Filmstrip — Heaviest Targets
+                VisualFilmstripSection(zoomed: zoomed, selectedPath: selected.path, state: state)
             }
+            .padding(20)
+            .background(state.theme.canvasBackground)
         } else if state.isScanning {
             VStack(spacing: 12) {
                 ProgressView("Scanning APFS volume…")
@@ -119,8 +163,410 @@ struct SpaceMapView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(state.theme.canvasBackground)
         } else {
             ContentUnavailableView("No Scan Loaded", systemImage: "internaldrive", description: Text("Choose a folder and click Scan to explore disk usage."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(state.theme.canvasBackground)
+        }
+    }
+}
+
+// MARK: - Calm Centerpiece Inspector
+
+private struct CalmCenterpieceInspector: View {
+    let node: FileNode
+    let zoomedRoot: FileNode
+    @Bindable var state: AppState
+
+    private var displayPath: String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        if node.path.hasPrefix(home) {
+            return "~" + node.path.dropFirst(home.count)
+        }
+        return node.path
+    }
+
+    private var sharePercent: Double {
+        let total = Double(max(Int64(1), state.sizeMode.bytes(for: zoomedRoot)))
+        return min(100, Double(state.sizeMode.bytes(for: node)) / total * 100)
+    }
+
+    var body: some View {
+        let actionKind: CollectorActionKind = node.evictOnly ? .evict : .trash
+        let isStaged = state.stagedPathSet.contains(node.path)
+
+        VStack(alignment: .leading, spacing: 14) {
+            // Kind & Safety Tier Pills
+            HStack(spacing: 8) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: node.path))
+                    .resizable()
+                    .frame(width: 24, height: 24)
+
+                Text(node.isDirectory ? "Folder · \(node.fileCount.formatted()) items" : "File")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(state.theme.sidebarBackground, in: Capsule())
+                    .foregroundStyle(.secondary)
+
+                if let tier = node.safetyTier {
+                    Text(tier.label)
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(state.theme.reclaimColor.opacity(0.16), in: Capsule())
+                        .foregroundStyle(state.theme.reclaimColor)
+                }
+
+                Spacer()
+
+                Text(String(format: "%.1f%% of view", sharePercent))
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            // Title & Shortened Path
+            VStack(alignment: .leading, spacing: 4) {
+                Text(node.name)
+                    .font(.system(size: 22, weight: .bold))
+                    .tracking(-0.3)
+                    .lineLimit(2)
+
+                Text(displayPath)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+            }
+
+            // Metrics Row
+            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AppState.formatBytes(state.sizeMode.bytes(for: node)))
+                        .font(.system(size: 26, weight: .bold).monospacedDigit())
+                        .contentTransition(.numericText())
+
+                    if let analogy = AppState.humanScaleAnalogy(for: node.physicalBytes) {
+                        Text(analogy)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    MetricChip(label: "Physical", value: AppState.formatBytes(node.physicalBytes), theme: state.theme)
+                    MetricChip(label: "Logical", value: AppState.formatBytes(node.logicalBytes), theme: state.theme)
+                    if node.cloneSavingsBytes > 0 {
+                        MetricChip(
+                            label: "Clone Saved",
+                            value: AppState.formatBytes(node.cloneSavingsBytes),
+                            theme: state.theme,
+                            accent: state.theme.reclaimColor
+                        )
+                    }
+                }
+            }
+
+            if let reason = node.ruleReason {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles")
+                        .font(.caption)
+                        .foregroundStyle(state.theme.accentColor)
+                    Text(reason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(state.theme.sidebarBackground.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
+            // Primary Action Row
+            HStack(spacing: 10) {
+                Button {
+                    Haptics.tap()
+                    if isStaged {
+                        state.unstage(path: node.path, kind: actionKind)
+                    } else {
+                        state.stage(CollectorAction(
+                            kind: actionKind,
+                            path: node.path,
+                            label: node.ruleName ?? node.name,
+                            estimatedBytes: node.physicalBytes,
+                            safetyTier: node.safetyTier
+                        ))
+                    }
+                } label: {
+                    Label(
+                        isStaged ? "Staged in Collector" : (node.evictOnly ? "Stage Evict Local Copy" : "Stage for Trash"),
+                        systemImage: isStaged ? "checkmark.circle.fill" : "trash"
+                    )
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(isStaged ? state.theme.reclaimColor : state.theme.accentColor, in: Capsule())
+                    .foregroundStyle(isStaged ? state.theme.reclaimInkColor : state.theme.accentInkColor)
+                }
+                .buttonStyle(.plain)
+
+                if node.isDirectory && !node.children.isEmpty && node.path != zoomedRoot.path {
+                    Button {
+                        Haptics.tap()
+                        state.zoomPath = node.path
+                        state.selectedPath = node.children.first?.path ?? node.path
+                    } label: {
+                        Label("Open Folder", systemImage: "arrow.down.right.circle")
+                            .font(.callout.weight(.medium))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(state.theme.sidebarBackground, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button("Reveal in Finder") {
+                    state.revealInFinder(node.path)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+
+                if !node.isDirectory {
+                    Button("Quick Look") {
+                        state.quickLook(node.path)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
+                }
+            }
+        }
+    }
+}
+
+private struct MetricChip: View {
+    let label: String
+    let value: String
+    let theme: AppTheme
+    var accent: Color? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label.uppercased())
+                .font(.system(size: 9.5, weight: .bold))
+                .tracking(0.5)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(accent ?? .primary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(theme.sidebarBackground.opacity(0.8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+private struct CompactSelectionActionBar: View {
+    let node: FileNode
+    @Bindable var state: AppState
+
+    var body: some View {
+        let actionKind: CollectorActionKind = node.evictOnly ? .evict : .trash
+        let isStaged = state.stagedPathSet.contains(node.path)
+
+        HStack(spacing: 12) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: node.path))
+                .resizable()
+                .frame(width: 20, height: 20)
+
+            Text(node.name)
+                .font(.callout.weight(.semibold))
+                .lineLimit(1)
+
+            Text(AppState.formatBytes(state.sizeMode.bytes(for: node)))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Button("Reveal in Finder") {
+                state.revealInFinder(node.path)
+            }
+            .controlSize(.small)
+
+            Button {
+                Haptics.tap()
+                if isStaged {
+                    state.unstage(path: node.path, kind: actionKind)
+                } else {
+                    state.stage(CollectorAction(
+                        kind: actionKind,
+                        path: node.path,
+                        label: node.ruleName ?? node.name,
+                        estimatedBytes: node.physicalBytes,
+                        safetyTier: node.safetyTier
+                    ))
+                }
+            } label: {
+                Label(isStaged ? "Staged" : "Stage", systemImage: isStaged ? "checkmark" : "trash")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(isStaged ? state.theme.reclaimColor : state.theme.accentColor, in: Capsule())
+                    .foregroundStyle(isStaged ? state.theme.reclaimInkColor : state.theme.accentInkColor)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+}
+
+// MARK: - Bottom Visual Filmstrip
+
+private struct VisualFilmstripSection: View {
+    let zoomed: FileNode
+    let selectedPath: String
+    @Bindable var state: AppState
+
+    var body: some View {
+        let items = Array(zoomed.children.filter { state.sizeMode.bytes(for: $0) > 0 }.prefix(12))
+        let totalBytes = Double(max(Int64(1), state.sizeMode.bytes(for: zoomed)))
+        let palette = state.theme.chartPalette
+
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("VISUAL FILMSTRIP — HEAVIEST TARGETS")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("Click to inspect · Double-click folder to drill down")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if items.isEmpty {
+                Text("No child items in this folder.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(Array(items.enumerated()), id: \.element.path) { idx, child in
+                            let color = palette[idx % max(1, palette.count)]
+                            let pct = Int(round((Double(state.sizeMode.bytes(for: child)) / totalBytes) * 100))
+                            FilmstripItemCard(
+                                node: child,
+                                accentDot: color,
+                                sharePercent: pct,
+                                isSelected: child.path == selectedPath,
+                                state: state
+                            )
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+    }
+}
+
+private struct FilmstripItemCard: View {
+    let node: FileNode
+    let accentDot: Color
+    let sharePercent: Int
+    let isSelected: Bool
+    @Bindable var state: AppState
+
+    var body: some View {
+        let actionKind: CollectorActionKind = node.evictOnly ? .evict : .trash
+        let isStaged = state.stagedPathSet.contains(node.path)
+        let bytes = state.sizeMode.bytes(for: node)
+
+        VStack(alignment: .leading, spacing: 10) {
+            // Top Thumbnail Strip
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(accentDot)
+                    .frame(width: 10, height: 10)
+
+                Image(nsImage: NSWorkspace.shared.icon(forFile: node.path))
+                    .resizable()
+                    .frame(width: 18, height: 18)
+
+                Spacer()
+
+                Text("\(max(1, sharePercent))%")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background(state.theme.sidebarBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            // Name & Size
+            VStack(alignment: .leading, spacing: 2) {
+                Text(node.name)
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(1)
+
+                Text("\(AppState.formatBytes(bytes)) · \(node.ruleName ?? (node.isDirectory ? "\(node.fileCount.formatted()) items" : "File"))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            // 1-Click Stage Toggle
+            Button {
+                Haptics.tap()
+                if isStaged {
+                    state.unstage(path: node.path, kind: actionKind)
+                } else {
+                    state.stage(CollectorAction(
+                        kind: actionKind,
+                        path: node.path,
+                        label: node.ruleName ?? node.name,
+                        estimatedBytes: node.physicalBytes,
+                        safetyTier: node.safetyTier
+                    ))
+                }
+            } label: {
+                Text(isStaged ? "✓ Staged" : "+ Stage")
+                    .font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(
+                        isStaged ? state.theme.accentColor : state.theme.sidebarBackground,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                    .foregroundStyle(isStaged ? state.theme.accentInkColor : .primary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .frame(width: 206)
+        .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(isSelected ? state.theme.accentColor : state.theme.borderColor, lineWidth: isSelected ? 1.8 : 1.0)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) {
+            state.selectedPath = node.path
+            if node.isDirectory && !node.children.isEmpty {
+                state.zoomPath = node.path
+                Haptics.tap()
+            }
+        }
+        .onTapGesture(count: 1) {
+            state.selectedPath = node.path
+            Haptics.tap()
         }
     }
 }
@@ -143,6 +589,7 @@ private struct NativeSunburstView: View {
     let sizeMode: SizeMode
     let selectedPath: String
     let palette: [Color]
+    let surfaceBackground: Color
     let canGoUp: Bool
     let onGoUp: () -> Void
     let onSelect: (FileNode) -> Void
@@ -152,7 +599,6 @@ private struct NativeSunburstView: View {
 
     private var arcs: [SunburstArc] {
         var result: [SunburstArc] = []
-        let total = Double(max(1, sizeMode.bytes(for: root)))
 
         func addChildren(of parent: FileNode, depth: Int, startAngle: Double, span: Double, colorIndex: Int?) {
             guard depth <= 3 else { return }
@@ -186,7 +632,6 @@ private struct NativeSunburstView: View {
             }
         }
 
-        _ = total
         addChildren(of: root, depth: 1, startAngle: -.pi / 2, span: .pi * 2, colorIndex: nil)
         return result
     }
@@ -214,7 +659,7 @@ private struct NativeSunburstView: View {
                         ctx.fill(path, with: .color(arc.color))
                         ctx.stroke(
                             path,
-                            with: .color(isSel ? .primary : Color(nsColor: .windowBackgroundColor)),
+                            with: .color(isSel ? .primary : surfaceBackground),
                             lineWidth: isSel ? 2.2 : 1.0
                         )
                     }
@@ -270,7 +715,6 @@ private struct NativeSunburstView: View {
                 .allowsHitTesting(false)
             }
         }
-        .padding(16)
     }
 
     private func hitTest(point: CGPoint, center: CGPoint, maxR: CGFloat, arcs: [SunburstArc]) -> FileNode? {
@@ -304,6 +748,7 @@ private struct NativeTreemapView: View {
     let root: FileNode
     let sizeMode: SizeMode
     let selectedPath: String
+    let surfaceBackground: Color
     let onSelect: (FileNode) -> Void
     let onDrillDown: (FileNode) -> Void
 
@@ -315,11 +760,11 @@ private struct NativeTreemapView: View {
                     ForEach(tiles) { tile in
                         let isSel = tile.node.path == selectedPath
                         ZStack(alignment: .topLeading) {
-                            RoundedRectangle(cornerRadius: 5)
+                            RoundedRectangle(cornerRadius: 6)
                                 .fill(tile.color.opacity(0.86))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .stroke(isSel ? Color.primary : Color(nsColor: .windowBackgroundColor), lineWidth: isSel ? 2.5 : 1)
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .stroke(isSel ? Color.primary : surfaceBackground, lineWidth: isSel ? 2.5 : 1)
                                 )
                             if tile.rect.width > 76 && tile.rect.height > 36 {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -348,7 +793,7 @@ private struct NativeTreemapView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 12)
+            .padding(.top, 14)
 
             HStack(spacing: 16) {
                 AgeLegendDot(color: .teal, label: "< 7 days")
@@ -421,6 +866,7 @@ private struct NativeFolderListView: View {
     let root: FileNode
     let sizeMode: SizeMode
     let selectedPath: String
+    let theme: AppTheme
     let onSelect: (FileNode) -> Void
     let onDrillDown: (FileNode) -> Void
 
@@ -462,7 +908,7 @@ private struct NativeFolderListView: View {
             }
             .padding(.vertical, 3)
             .contentShape(Rectangle())
-            .listRowBackground(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
+            .listRowBackground(isSelected ? theme.accentColor.opacity(0.14) : Color.clear)
             .onTapGesture(count: 2) {
                 onDrillDown(child)
             }
@@ -471,10 +917,12 @@ private struct NativeFolderListView: View {
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .background(theme.surfaceBackground)
     }
 }
 
-// MARK: - Inspector Sidebar
+// MARK: - Search Results Strip
 
 private struct SpaceMapSearchResultsStrip: View {
     let matches: [FileNode]
@@ -528,7 +976,7 @@ private struct SpaceMapSearchResultsStrip: View {
                                 .background(
                                     state.selectedPath == node.path
                                         ? state.theme.accentColor.opacity(0.18)
-                                        : Color.secondary.opacity(0.1),
+                                        : state.theme.sidebarBackground,
                                     in: RoundedRectangle(cornerRadius: 6)
                                 )
                             }
@@ -538,118 +986,12 @@ private struct SpaceMapSearchResultsStrip: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.bar)
-    }
-}
-
-struct InspectorSidebar: View {
-    let node: FileNode
-    let state: AppState
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: node.path))
-                        .resizable()
-                        .frame(width: 36, height: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(node.name)
-                            .font(.headline)
-                            .lineLimit(2)
-                        Text(node.isDirectory ? "Folder (\(node.fileCount.formatted()) items)" : "File")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Text(node.path)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-
-                Divider()
-
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
-                    GridRow {
-                        Text("Physical").foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(AppState.formatBytes(node.physicalBytes)).bold().monospacedDigit()
-                            if let analogy = AppState.humanScaleAnalogy(for: node.physicalBytes) {
-                                Text(analogy)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    GridRow {
-                        Text("Logical").foregroundStyle(.secondary)
-                        Text(AppState.formatBytes(node.logicalBytes)).monospacedDigit()
-                    }
-                    if node.cloneSavingsBytes > 0 {
-                        GridRow {
-                            Text("APFS Clone Saved").foregroundStyle(.secondary)
-                            Text(AppState.formatBytes(node.cloneSavingsBytes)).foregroundStyle(.teal).monospacedDigit()
-                        }
-                    }
-                }
-                .font(.callout)
-
-                if let tier = node.safetyTier {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(tier.label)
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.accentColor.opacity(0.16), in: Capsule())
-
-                        if let reason = node.ruleReason {
-                            Text(reason)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                }
-
-                HStack {
-                    Button("Reveal in Finder") {
-                        state.revealInFinder(node.path)
-                    }
-                    if !node.isDirectory {
-                        Button("Quick Look") {
-                            state.quickLook(node.path)
-                        }
-                    }
-                }
-                .controlSize(.small)
-
-                let actionKind: CollectorActionKind = node.evictOnly ? .evict : .trash
-                let isStaged = state.stagedPathSet.contains(node.path)
-                Button {
-                    state.stage(CollectorAction(
-                        kind: actionKind,
-                        path: node.path,
-                        label: node.ruleName ?? node.name,
-                        estimatedBytes: node.physicalBytes,
-                        safetyTier: node.safetyTier
-                    ))
-                } label: {
-                    Label(
-                        isStaged ? "Staged in Collector" : (node.evictOnly ? "Stage Evict Local Copy" : "Stage for Trash"),
-                        systemImage: isStaged ? "checkmark" : "trash"
-                    )
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(isStaged)
-            }
-            .padding(16)
-        }
-        .background(.background)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(state.theme.surfaceBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(state.theme.borderColor, lineWidth: 1)
+        )
     }
 }

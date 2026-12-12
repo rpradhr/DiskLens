@@ -110,13 +110,13 @@ struct QuickFindView: View {
                     .padding(.horizontal, 18)
                     .frame(height: 46)
                     .frame(maxWidth: 740)
-                    .background(Color(nsColor: .controlBackgroundColor), in: Capsule())
+                    .background(state.theme.surfaceBackground, in: Capsule())
                     .overlay(
                         Capsule()
                             .stroke(
                                 isSearchFocused
                                     ? state.theme.accentColor.opacity(0.75)
-                                    : Color.primary.opacity(isSearchHovered ? 0.18 : 0.10),
+                                    : state.theme.borderColor,
                                 lineWidth: isSearchFocused ? 1.5 : 1.0
                             )
                     )
@@ -157,7 +157,7 @@ struct QuickFindView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(state.theme.surfaceTint)
+            .background(state.theme.sidebarBackground.opacity(0.55))
 
             Divider()
 
@@ -219,6 +219,11 @@ struct QuickFindView: View {
                             }
                             .padding(.vertical, 3)
                             .tag(item.path)
+                            .listRowBackground(
+                                state.selectedQuickFindPath == item.path
+                                    ? state.theme.accentColor.opacity(0.14)
+                                    : state.theme.surfaceBackground
+                            )
                             .contentShape(Rectangle())
                             .onTapGesture(count: 2) {
                                 state.openFile(item.path)
@@ -229,6 +234,8 @@ struct QuickFindView: View {
                             }
                         }
                         .listStyle(.inset)
+                        .scrollContentBackground(.hidden)
+                        .background(state.theme.canvasBackground)
                         .frame(minWidth: 340, maxWidth: .infinity)
 
                         if let item = selectedItem {
@@ -314,8 +321,9 @@ struct QuickFindView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(.bar)
+            .background(state.theme.sidebarBackground)
         }
+        .background(state.theme.canvasBackground)
         .tint(state.theme.accentColor)
         .onAppear {
             isSearchFocused = true
@@ -568,7 +576,7 @@ private struct QuickFindInspector: View {
             }
             .padding(14)
         }
-        .background(.background)
+        .background(state.theme.surfaceBackground)
         .task(id: item.path) {
             previewImage = nil
             let path = item.path

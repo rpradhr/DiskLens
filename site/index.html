@@ -40,162 +40,214 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <h1 id="hero-title">See where every gigabyte goes.</h1>
-        <p class="hero-subtitle">A native Apple Silicon storage map, duplicate finder, and offline file search built for macOS.</p>
+        <p class="hero-subtitle">A native Apple Silicon storage map with a calm 2-column Space Map, Visual Filmstrip, Drive Health telemetry, and 7 curated macOS themes.</p>
         <div class="hero-cta-wrap">
-          <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.5.0/DiskLens-1.5.0.dmg" download="DiskLens-1.5.0.dmg">
+          <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.6.0/DiskLens-1.6.0.dmg" download="DiskLens-1.6.0.dmg">
             Download for macOS
           </a>
-          <p class="cta-meta">macOS 14 Sonoma or later · Apple Silicon · v1.5.0 (2.0 MB) · Free and open source</p>
+          <p class="cta-meta">macOS 14 Sonoma or later · Apple Silicon · v1.6.0 (2.2 MB) · Free and open source</p>
         </div>
       </div>
 
-      <div class="workbench" id="workbench" data-wb-theme="liquid-glass">
+      <div class="workbench" id="workbench" data-wb-theme="cobalt">
         <div class="tour-progress-track" aria-hidden="true">
           <div class="tour-progress-fill" id="tour-progress-fill"></div>
         </div>
 
         <div class="workbench-chrome">
-          <div class="window-dots" aria-hidden="true">
-            <span></span><span></span><span></span>
+          <div class="chrome-left">
+            <div class="window-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <button type="button" class="tour-toggle-btn" id="tour-toggle-btn" aria-label="Pause product tour">Pause demo</button>
           </div>
 
-          <div class="segmented" role="tablist" aria-label="Workbench view">
-            <button type="button" class="seg-option" role="tab" aria-selected="true" data-wb-tab="bento">Pulse</button>
-            <button type="button" class="seg-option" role="tab" aria-selected="false" data-wb-tab="space-map">Space Map</button>
-            <button type="button" class="seg-option" role="tab" aria-selected="false" data-wb-tab="quick-find">Quick Find</button>
-            <button type="button" class="seg-option" role="tab" aria-selected="false" data-wb-tab="duplicates">Duplicates</button>
-          </div>
+          <label class="theme-select-wrap">
+            <span class="sr-only">Preview theme</span>
+            <select class="theme-select" id="wb-theme-select" aria-label="Preview DiskLens theme">
+              <option value="cobalt" selected>Ocean Cobalt</option>
+              <option value="swiss">Swiss True-Black &amp; Signal Vermilion</option>
+              <option value="kyoto">Kyoto Moss &amp; Warm Stone</option>
+              <option value="google">Google Editorial</option>
+              <option value="cosmic">Cosmic Orange</option>
+              <option value="doomsday">Doomsday</option>
+              <option value="slate">Slate</option>
+            </select>
+          </label>
 
           <div class="chrome-right">
-            <button type="button" class="tour-toggle-btn" id="tour-toggle-btn" aria-label="Pause product tour">Pause demo</button>
-            <label class="theme-select-wrap">
-              <span class="sr-only">Preview theme</span>
-              <select class="theme-select" id="wb-theme-select" aria-label="Preview 2026 theme">
-                <option value="liquid-glass">Liquid Glass</option>
-                <option value="apple-intelligence">Apple Intelligence</option>
-                <option value="material-3">Material 3 Expressive</option>
-                <option value="gemini-aurora">Gemini Aurora</option>
-                <option value="pixel-sage">Pixel Sage</option>
-              </select>
-            </label>
+            <div class="segmented" role="radiogroup" aria-label="Size accounting mode">
+              <button type="button" class="seg-option" role="radio" aria-checked="true" data-wb-size-mode="physical">Physical</button>
+              <button type="button" class="seg-option" role="radio" aria-checked="false" data-wb-size-mode="logical">Logical</button>
+            </div>
+            <button type="button" class="wb-collector-pill" id="wb-collector-pill" aria-label="Staged items in Collector">
+              <span id="wb-collector-text">Reclaim 49.9 GB (2)</span>
+            </button>
           </div>
         </div>
 
-        <div class="workbench-panel" id="panel-bento" role="tabpanel">
-          <div class="bento-search-row">
-            <div class="qf-pill">
-              <svg class="qf-pill-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.75"/>
-                <path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        <div class="wb-app-shell">
+          <aside class="wb-sidebar" aria-label="DiskLens sidebar">
+            <div class="wb-sidebar-brand">
+              <svg class="wb-sidebar-mark" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+                <rect x="6" y="6" width="116" height="116" rx="28" fill="#18181B"/>
+                <ellipse cx="64" cy="84" rx="34" ry="13" fill="#3B82F6" fill-opacity="0.28" stroke="#60A5FA" stroke-width="2.5"/>
+                <ellipse cx="64" cy="65" rx="34" ry="13" fill="#14B8A6" fill-opacity="0.32" stroke="#2DD4BF" stroke-width="2.5"/>
+                <ellipse cx="64" cy="46" rx="34" ry="13" fill="#F8FAFC" fill-opacity="0.92" stroke="#FFFFFF" stroke-width="2"/>
+                <ellipse cx="64" cy="46" rx="10" ry="3.8" fill="#18181B"/>
               </svg>
-              <span class="bento-demo-query" id="bento-demo-query">Search files, OCR screenshots, PDFs, or ~concepts</span>
+              <span>DiskLens</span>
+            </div>
+
+            <div class="wb-sidebar-group">
+              <div class="wb-sidebar-label">Connected Drives</div>
+              <div class="wb-sidebar-drives" id="wb-sidebar-drives" role="radiogroup" aria-label="Connected drives"></div>
+            </div>
+
+            <div class="wb-sidebar-group">
+              <div class="wb-sidebar-label">Workspace</div>
+              <nav class="wb-sidebar-nav" role="tablist" aria-label="Workbench view">
+                <button type="button" class="wb-nav-btn" role="tab" aria-selected="true" data-wb-tab="space-map">
+                  <span>Space Map</span>
+                  <span class="wb-nav-pill">UX 4</span>
+                </button>
+                <button type="button" class="wb-nav-btn" role="tab" aria-selected="false" data-wb-tab="pulse">
+                  <span>Pulse</span>
+                </button>
+                <button type="button" class="wb-nav-btn" role="tab" aria-selected="false" data-wb-tab="quick-find">
+                  <span>Quick Find</span>
+                </button>
+                <button type="button" class="wb-nav-btn" role="tab" aria-selected="false" data-wb-tab="duplicates">
+                  <span>Duplicates</span>
+                  <span class="wb-nav-pill">11.4 GB</span>
+                </button>
+              </nav>
+            </div>
+          </aside>
+
+          <div class="wb-main">
+            <div class="wb-main-topbar">
+              <span class="wb-folder-pill">~</span>
+              <div class="qf-pill wb-top-search">
+                <svg class="qf-pill-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.75"/>
+                  <path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                </svg>
+                <span class="bento-demo-query" id="bento-demo-query">Search scanned folders, OCR screenshots, or PDFs…</span>
+                <kbd class="wb-kbd">⌘F</kbd>
+              </div>
+            </div>
+
+            <div class="workbench-panel" id="panel-space-map" role="tabpanel">
+              <div class="wb-crumb-row">
+                <div class="wb-crumbs">
+                  <span class="wb-crumb-chip" id="wb-crumb-drive">Macintosh HD</span>
+                  <span class="wb-crumb-sep">›</span>
+                  <span class="wb-crumb-chip">~</span>
+                  <span class="wb-crumb-sep">›</span>
+                  <strong id="wb-crumb-folder">Developer</strong>
+                </div>
+                <span class="wb-health-badge" id="wb-space-health">SMART Verified · TRIM On</span>
+              </div>
+
+              <div class="wb-centerpiece">
+                <div class="sunburst-stage">
+                  <svg class="sunburst-svg" id="wb-sunburst" viewBox="0 0 320 320" role="img" aria-label="Interactive APFS Sunburst map"></svg>
+                  <div class="sunburst-center">
+                    <strong id="wb-center-size">64.2 GB</strong>
+                    <span id="wb-center-name">Developer</span>
+                  </div>
+                </div>
+
+                <div class="wb-inspector" id="wb-inspector"></div>
+              </div>
+
+              <div class="wb-filmstrip-section">
+                <div class="wb-filmstrip-head">
+                  <span>Visual Filmstrip — Heaviest Targets</span>
+                  <span>Click to inspect · Stage in 1 click</span>
+                </div>
+                <div class="wb-filmstrip-scroller" id="wb-filmstrip" role="radiogroup" aria-label="Visual filmstrip of heaviest folders"></div>
+              </div>
+            </div>
+
+            <div class="workbench-panel" id="panel-pulse" role="tabpanel" hidden>
+              <div class="drives-strip" id="wb-drives-strip" role="radiogroup" aria-label="Connected drives and health"></div>
+              <div class="drive-detail-bar" id="wb-drive-detail"></div>
+
+              <div class="bento-grid">
+                <div class="bento-card bento-sage" data-bento-jump="space-map">
+                  <div class="bento-card-head">
+                    <span class="bento-kicker">Safe to Clean</span>
+                    <strong>18.4 GB</strong>
+                    <span class="bento-sub">Xcode DerivedData, npm &amp; Hugging Face caches</span>
+                  </div>
+                  <span class="bento-action-link">Open Space Map</span>
+                </div>
+
+                <div class="bento-card bento-plum" data-bento-jump="quick-find">
+                  <div class="bento-card-head">
+                    <span class="bento-kicker">Offline Quick Find</span>
+                    <strong>412 docs</strong>
+                    <span class="bento-sub">84 OCR images · 412 semantic vectors ready</span>
+                  </div>
+                  <span class="bento-action-link">Press Option + Space</span>
+                </div>
+
+                <div class="bento-card bento-sand" data-bento-jump="duplicates">
+                  <div class="bento-card-head">
+                    <span class="bento-kicker">Duplicates</span>
+                    <strong>11.4 GB</strong>
+                    <span class="bento-sub">9 redundant copies · 3 APFS clones preserved</span>
+                  </div>
+                  <span class="bento-action-link">Inspect groups</span>
+                </div>
+
+                <div class="bento-card bento-sky" data-bento-jump="space-map">
+                  <div class="bento-card-head">
+                    <span class="bento-kicker">7-Day Growth</span>
+                    <strong>+12.8 GB</strong>
+                    <span class="bento-sub">Top spike in ~/Library/Caches</span>
+                  </div>
+                  <span class="bento-action-link">View growth diff</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="workbench-panel" id="panel-quick-find" role="tabpanel" hidden>
+              <div class="qf-bar">
+                <div class="qf-pill">
+                  <svg class="qf-pill-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.75"/>
+                    <path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  </svg>
+                  <input type="search" id="wb-qf-input" class="qf-input" value="" placeholder="Search files, PDFs, screenshots, or ~concepts..." aria-label="Filter sample Mac files">
+                </div>
+                <div class="segmented qf-presets" role="radiogroup" aria-label="Sample search queries">
+                  <button type="button" class="seg-option" role="radio" aria-checked="true" data-qf-query="all">All</button>
+                  <button type="button" class="seg-option" role="radio" aria-checked="false" data-qf-query="kind:pdf">PDFs</button>
+                  <button type="button" class="seg-option" role="radio" aria-checked="false" data-qf-query="ocr">OCR screenshots</button>
+                  <button type="button" class="seg-option" role="radio" aria-checked="false" data-qf-query="invoice">Semantic</button>
+                </div>
+              </div>
+              <div class="qf-results" id="wb-qf-results"></div>
+            </div>
+
+            <div class="workbench-panel" id="panel-duplicates" role="tabpanel" hidden>
+              <div class="dup-summary">
+                <div class="dup-summary-head">
+                  <span>Duplicate waste vs kept originals vs APFS clones</span>
+                  <strong id="wb-dup-reclaim">11.4 GB reclaimable</strong>
+                </div>
+                <div class="dup-bar" aria-hidden="true">
+                  <span class="dup-seg dup-waste" style="width: 44%"></span>
+                  <span class="dup-seg dup-kept" style="width: 41%"></span>
+                  <span class="dup-seg dup-clone" style="width: 15%"></span>
+                </div>
+              </div>
+              <div class="dup-groups" id="wb-dup-groups"></div>
             </div>
           </div>
-
-          <div class="drives-strip" id="wb-drives-strip" role="radiogroup" aria-label="Connected drives and health"></div>
-          <div class="drive-detail-bar" id="wb-drive-detail"></div>
-
-          <div class="bento-grid">
-            <div class="bento-card bento-tall" data-bento-jump="space-map">
-              <div class="bento-card-head">
-                <span class="bento-kicker">Storage Map</span>
-                <strong>184.6 GB used</strong>
-                <span class="bento-sub">312.4 GB available · 14.2 GB APFS clones saved</span>
-              </div>
-              <svg class="bento-mini-sunburst" id="bento-mini-svg" viewBox="0 0 200 200" aria-hidden="true"></svg>
-              <span class="bento-action-link">Open Space Map</span>
-            </div>
-
-            <div class="bento-card bento-sage" data-bento-jump="space-map">
-              <div class="bento-card-head">
-                <span class="bento-kicker">Safe to Clean</span>
-                <strong>18.4 GB</strong>
-                <span class="bento-sub">Xcode DerivedData, npm &amp; Hugging Face caches</span>
-              </div>
-              <span class="bento-action-link">Review 12 items</span>
-            </div>
-
-            <div class="bento-card bento-plum" data-bento-jump="quick-find">
-              <div class="bento-card-head">
-                <span class="bento-kicker">Offline Quick Find</span>
-                <strong>412 docs</strong>
-                <span class="bento-sub">84 OCR images · 412 semantic vectors ready</span>
-              </div>
-              <span class="bento-action-link">Press Option + Space</span>
-            </div>
-
-            <div class="bento-card bento-sand" data-bento-jump="duplicates">
-              <div class="bento-card-head">
-                <span class="bento-kicker">Duplicates</span>
-                <strong>11.4 GB</strong>
-                <span class="bento-sub">9 redundant copies · 3 APFS clones preserved</span>
-              </div>
-              <span class="bento-action-link">Inspect groups</span>
-            </div>
-
-            <div class="bento-card bento-sky" data-bento-jump="space-map">
-              <div class="bento-card-head">
-                <span class="bento-kicker">7-Day Growth</span>
-                <strong>+12.8 GB</strong>
-                <span class="bento-sub">Top spike in ~/Library/Caches</span>
-              </div>
-              <span class="bento-action-link">View growth diff</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="workbench-panel" id="panel-space-map" role="tabpanel" hidden>
-          <div class="wb-split">
-            <div class="sunburst-stage">
-              <svg class="sunburst-svg" id="wb-sunburst" viewBox="0 0 320 320" role="img" aria-label="Interactive APFS Sunburst map"></svg>
-              <div class="sunburst-center">
-                <strong id="wb-center-size">184.6 GB</strong>
-                <span id="wb-center-name">Macintosh HD</span>
-              </div>
-            </div>
-
-            <div class="wb-list-pane">
-              <div class="wb-pane-head">
-                <span class="wb-pane-title">Inspect folders</span>
-                <span class="wb-pane-note">APFS clone savings: 14.2 GB</span>
-              </div>
-              <div class="wb-folder-list" id="wb-folder-list" role="radiogroup" aria-label="Folder breakdown"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="workbench-panel" id="panel-quick-find" role="tabpanel" hidden>
-          <div class="qf-bar">
-            <div class="qf-pill">
-              <svg class="qf-pill-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.75"/>
-                <path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
-              </svg>
-              <input type="search" id="wb-qf-input" class="qf-input" value="" placeholder="Search files, PDFs, screenshots, or ~concepts..." aria-label="Filter sample Mac files">
-            </div>
-            <div class="segmented qf-presets" role="radiogroup" aria-label="Sample search queries">
-              <button type="button" class="seg-option" role="radio" aria-checked="true" data-qf-query="all">All</button>
-              <button type="button" class="seg-option" role="radio" aria-checked="false" data-qf-query="kind:pdf">PDFs</button>
-              <button type="button" class="seg-option" role="radio" aria-checked="false" data-qf-query="ocr">OCR screenshots</button>
-              <button type="button" class="seg-option" role="radio" aria-checked="false" data-qf-query="invoice">Semantic</button>
-            </div>
-          </div>
-          <div class="qf-results" id="wb-qf-results"></div>
-        </div>
-
-        <div class="workbench-panel" id="panel-duplicates" role="tabpanel" hidden>
-          <div class="dup-summary">
-            <div class="dup-summary-head">
-              <span>Duplicate waste vs kept originals vs APFS clones</span>
-              <strong id="wb-dup-reclaim">11.4 GB reclaimable</strong>
-            </div>
-            <div class="dup-bar" aria-hidden="true">
-              <span class="dup-seg dup-waste" style="width: 44%"></span>
-              <span class="dup-seg dup-kept" style="width: 41%"></span>
-              <span class="dup-seg dup-clone" style="width: 15%"></span>
-            </div>
-          </div>
-          <div class="dup-groups" id="wb-dup-groups"></div>
         </div>
       </div>
     </section>
@@ -330,10 +382,10 @@
         <p>Download the signed universal disk image, drag DiskLens into Applications, and run your first scan in seconds.</p>
 
         <div class="download-actions">
-          <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.5.0/DiskLens-1.5.0.dmg" download="DiskLens-1.5.0.dmg">
-            Download DiskLens 1.5.0 for macOS
+          <a class="cta-primary" href="https://github.com/rpradhr/DiskLens/releases/download/v1.6.0/DiskLens-1.6.0.dmg" download="DiskLens-1.6.0.dmg">
+            Download DiskLens 1.6.0 for macOS
           </a>
-          <p class="cta-meta">macOS 14.0+ · Apple Silicon · 2.0 MB · MIT License</p>
+          <p class="cta-meta">macOS 14.0+ · Apple Silicon · 2.2 MB · MIT License</p>
         </div>
 
         <details class="verify-details">
@@ -343,8 +395,8 @@
               <span>Verify SHA-256 checksum in Terminal</span>
               <button type="button" class="copy-btn" id="copy-sha-btn">Copy command</button>
             </div>
-            <pre class="verify-code"><code id="sha-command">shasum -a 256 DiskLens-1.5.0.dmg
-# Expected: 89f3f3bf4ce245199321290650f3aa15be73247227696614d096a9bdb412f73e</code></pre>
+            <pre class="verify-code"><code id="sha-command">shasum -a 256 DiskLens-1.6.0.dmg
+# Expected: 2235dbd3aa874af20f00809e11d69e946a8c9a1c59c213005fcb351e13b5f899</code></pre>
             <p class="verify-note">First launch note: DiskLens is ad-hoc signed for open-source distribution. If macOS asks on first open, right-click DiskLens.app in Applications and choose Open once, or build locally from source with <code>bash scripts/build-dmg.sh</code>.</p>
           </div>
         </details>
@@ -357,7 +409,7 @@
       <span>DiskLens · Native macOS storage intelligence</span>
       <div class="footer-links">
         <a href="https://github.com/rpradhr/DiskLens" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/rpradhr/DiskLens/releases/tag/v1.5.0" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/rpradhr/DiskLens/releases/tag/v1.6.0" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/rpradhr/DiskLens/blob/main/docs/NATIVE_APP_GUIDE.md" target="_blank" rel="noopener noreferrer">App guide</a>
         <a href="https://github.com/rpradhr/DiskLens/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
       </div>

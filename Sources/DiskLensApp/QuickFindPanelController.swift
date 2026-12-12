@@ -17,14 +17,14 @@ final class QuickFindPanelController {
 
     func show(state: AppState) {
         state.quickFindFocusNonce += 1
-        if panel == nil {
-            let content = QuickFindView(state: state) { [weak self] in
-                self?.panel?.orderOut(nil)
-            }
-            .frame(width: 840, height: 540)
-            .background(.ultraThinMaterial)
-            .preferredColorScheme(state.appearance.colorScheme)
+        let content = QuickFindView(state: state) { [weak self] in
+            self?.panel?.orderOut(nil)
+        }
+        .frame(width: 840, height: 540)
+        .background(state.theme.canvasBackground)
+        .preferredColorScheme(state.theme.defaultColorScheme)
 
+        if panel == nil {
             let hosting = NSHostingController(rootView: content)
             let p = NSPanel(
                 contentRect: NSRect(x: 0, y: 0, width: 840, height: 540),
@@ -40,8 +40,14 @@ final class QuickFindPanelController {
             p.contentViewController = hosting
             p.center()
             panel = p
+        } else if let hosting = panel?.contentViewController as? NSHostingController<AnyView> {
+            hosting.rootView = AnyView(content)
+        } else {
+            panel?.contentViewController = NSHostingController(rootView: content)
         }
 
+        panel?.appearance = state.theme.nsAppearance
+        panel?.backgroundColor = state.theme.nsCanvasColor
         panel?.center()
         panel?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

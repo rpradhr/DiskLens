@@ -14,22 +14,17 @@ struct ThemeStudioPopover: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Theme Studio")
                         .font(.headline)
-                    Text("2026 Apple, Google & Editorial palettes")
+                    Text("7 curated light & dark palettes")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Picker("Appearance", selection: $state.appearance) {
-                    ForEach(AppAppearance.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 190)
-                .onChange(of: state.appearance) { _, _ in
-                    Haptics.tap()
-                }
+                Text(state.theme.family.rawValue)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(state.theme.accentColor.opacity(0.14), in: Capsule())
+                    .foregroundStyle(state.theme.accentColor)
             }
 
             Divider()
@@ -54,10 +49,20 @@ struct ThemeStudioPopover: View {
                                     } label: {
                                         VStack(alignment: .leading, spacing: 6) {
                                             HStack(spacing: 5) {
-                                                ForEach(Array(theme.previewSwatches.enumerated()), id: \.offset) { _, swatch in
+                                                ZStack {
+                                                    Circle()
+                                                        .fill(theme.canvasBackground)
+                                                    Circle()
+                                                        .trim(from: 0, to: 0.5)
+                                                        .fill(theme.accentColor)
+                                                }
+                                                .frame(width: 14, height: 14)
+                                                .overlay(Circle().stroke(Color.primary.opacity(0.18), lineWidth: 0.75))
+
+                                                ForEach(Array(theme.previewSwatches.dropFirst(2).enumerated()), id: \.offset) { _, swatch in
                                                     Circle()
                                                         .fill(swatch)
-                                                        .frame(width: 11, height: 11)
+                                                        .frame(width: 9, height: 9)
                                                 }
                                                 Spacer()
                                                 if isSelected {
@@ -98,6 +103,8 @@ struct ThemeStudioPopover: View {
         }
         .padding(16)
         .frame(width: 440)
+        .background(state.theme.surfaceBackground)
+        .preferredColorScheme(state.theme.defaultColorScheme)
     }
 }
 
